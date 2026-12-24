@@ -1,5 +1,6 @@
 import React, {
   useEffect,
+  useLayoutEffect,
   useRef,
   useState,
   createContext,
@@ -7,117 +8,75 @@ import React, {
 } from 'react'
 import { createRoot } from 'react-dom/client'
 import {
-  LayoutDashboard,
-  ListChecks,
-  Layers,
-  Users,
-  Boxes,
-  BookOpenCheck,
-  ChevronDown,
-  ChevronRight,
-  ChevronLeft,
-  Plus,
-  Download,
-  LogOut,
-  KeyRound,
-  Menu,
-  X,
-  CalendarDays,
-  Clock3,
-  Box,
-  GitBranch,
-  ShieldAlert,
-  Search,
-  SlidersHorizontal,
-  Stethoscope,
-  Bed,
-  FlaskConical,
-  Pill,
-  ScanLine,
-  ClipboardList,
-  HeartPulse,
-  Files,
-  Folder,
-  Pencil,
-  Trash2,
-  TriangleAlert,
-  CheckCircle2,
-  XCircle,
+  Archive,
+  ArrowLeft,
   Ban,
-  FileText,
-  LockKeyhole,
-  EyeOff,
-  UserRoundCheck,
-  History,
+  Check,
+  CheckCircle2,
+  ChevronRight,
+  Clock3,
+  Download,
   ExternalLink,
-  ArrowRight,
+  EyeOff,
+  History,
+  KeyRound,
+  LockKeyhole,
+  LogOut,
+  Menu,
   Paperclip,
-  CircleHelp,
+  Pencil,
+  Plus,
+  ShieldAlert,
+  TriangleAlert,
+  UserRoundCheck,
+  X,
 } from 'lucide-react'
+import './tokens.css'
 import './style.css'
-import Illustration from './Illustration'
+import Mascot from './Mascot'
+import {
+  blockers,
+  day,
+  deadline,
+  eventLabel,
+  inTime,
+  outcomeLabel,
+  outcomePlural,
+  outcomes,
+  plural,
+  remaining,
+  roleLabel,
+  shortDay,
+  stamp,
+  tests,
+  versionLabel,
+} from './copy'
+import {
+  Bar,
+  Brand,
+  Choice,
+  Empty,
+  FilePicker,
+  GroupIcon,
+  Input,
+  Mark,
+  Note,
+  Outcome,
+  SearchBox,
+  Select,
+  SelectField,
+  VersionStatus,
+  blocks,
+  count,
+  percent,
+} from './ui'
 
 const ctx = createContext(null),
   useApp = () => useContext(ctx)
-const labels = {
-  pass: 'Úspěšné',
-  fail: 'Neúspěšné',
-  unable: 'Nelze otestovat',
-  pending: 'Neprovedené',
-}
-const singular = {
-  pass: 'Úspěšný',
-  fail: 'Neúspěšný',
-  unable: 'Nelze otestovat',
-  pending: 'Neprovedeno',
-}
-const role = { admin: 'Administrátor', tester: 'Tester', viewer: 'Dohled' }
-const states = {
-  open: 'Otevřená',
-  deployed: 'Nasazená',
-  rejected: 'Zamítnutá',
-  withdrawn: 'Stažená',
-}
-const colors = {
-  pass: '#19b586',
-  fail: '#f46469',
-  unable: '#f9ae3d',
-  pending: '#cbd5e3',
-}
-const outcomes = Object.keys(labels)
-const tabs = {
-  Dashboard: LayoutDashboard,
-  'Moje fronta': ListChecks,
-  Verze: Layers,
-  Scénáře: BookOpenCheck,
-  Skupiny: Boxes,
-  Uživatelé: Users,
-}
-const format = (t, short = false) =>
-  new Date(t * 1000)
-    .toLocaleString('cs-CZ', {
-      timeZone: 'Europe/Prague',
-      day: 'numeric',
-      month: 'numeric',
-      year: short ? undefined : 'numeric',
-      hour: '2-digit',
-      minute: '2-digit',
-    })
-    .replace(' v ', ', ')
-const due = (v) => format(v.created + 172800)
-const dueDate = (v) =>
-  new Date((v.created + 172800) * 1000).toLocaleDateString('cs-CZ', {
-    timeZone: 'Europe/Prague',
-  })
-const day = (s) => new Date(s).toLocaleDateString('cs-CZ')
-const count = (ts, k) => ts.filter((t) => t.outcome === k).length
-const percent = (ts) =>
-  ts.length
-    ? Math.round((100 * (ts.length - count(ts, 'pending'))) / ts.length)
-    : 0
-const blocks = (ts) => ts.filter((t) => t.blocker).length
+const OFFLINE =
+  'Server neodpovídá. Zkontrolujte připojení k síti a zkuste to znovu.'
 const match = (s, q) =>
-  s.toLocaleLowerCase().includes(q.trim().toLocaleLowerCase())
+  s.toLocaleLowerCase('cs').includes(q.trim().toLocaleLowerCase('cs'))
 const grouped = (ts) =>
   Object.values(
     ts.reduce((all, t) => {
@@ -149,10 +108,10 @@ async function request(path, data) {
           body: multi ? data : JSON.stringify(data),
         }
       : {},
-  )
-  const result = await resp
-    .json()
-    .catch(() => ({ error: 'Server je nedostupný.' }))
+  ).catch(() => {
+    throw new Error(OFFLINE)
+  })
+  const result = await resp.json().catch(() => ({ error: OFFLINE }))
   if (!resp.ok)
     throw Object.assign(new Error(result.error), {
       status: resp.status,
@@ -160,38 +119,13 @@ async function request(path, data) {
     })
   return result
 }
-function Brand() {
-  return (
-    <div className="brand">
-      <svg width="37" height="38" viewBox="0 0 40 40" fill="#2664ed">
-        <path
-          d="M2 28 20 18 38 28Q40 29 38 31L22 39Q20 40 18 39L2 31Q0 29 2 28"
-          fill="#1942b7"
-        />
-        <path
-          d="M2 19 20 9 38 19Q40 20 38 22L22 30Q20 31 18 30L2 22Q0 20 2 19"
-          fill="#3676fd"
-          stroke="white"
-          strokeWidth="1.7"
-        />
-        <path
-          d="M2 10 18 2Q20 1 22 2L38 10Q40 12 38 13L22 21Q20 22 18 21L2 13Q0 12 2 10"
-          stroke="white"
-          strokeWidth="1.6"
-        />
-      </svg>
-      <div>
-        Release Manager<small>NIS Chameleon</small>
-      </div>
-    </div>
-  )
-}
+
 function App() {
   const [s, set] = useState(null),
     [error, err] = useState(''),
     [msg, notify] = useState(''),
     [busy, wait] = useState(false)
-  const [page, go] = useState('Dashboard'),
+  const [page, go] = useState('overview'),
     [stack, push] = useState([]),
     [nav, show] = useState(false)
   const [demo, setDemo] = useState(false)
@@ -220,13 +154,14 @@ function App() {
       if (i === sequence.current) {
         set(u)
         setDemo(u.demo)
+        err((e) => (e === OFFLINE ? '' : e))
       }
     } catch (e) {
       if (i !== sequence.current) return
       if (e.status === 401) {
         set(false)
         setDemo(e.demo)
-        navigate('Dashboard')
+        navigate('overview')
       } else err(e.message)
     }
   }
@@ -242,7 +177,7 @@ function App() {
   }, [!!s, busy, !!modal])
   useEffect(() => {
     if (!modal && !nav) return
-    document.body.style.overflow = 'hidden'
+    if (modal) document.body.style.overflow = 'hidden'
     const esc = (e) => {
       if (e.key === 'Escape' && !busy) modal ? close() : show(false)
     }
@@ -272,23 +207,45 @@ function App() {
       wait(false)
     }
   }
-  if (s === null) return <div className="center">{error || 'Načítání…'}</div>
+  if (s === null)
+    return (
+      <main className="center">
+        {error ? (
+          <Empty
+            title={error}
+            action={
+              <button
+                onClick={() => {
+                  err('')
+                  load()
+                }}
+              >
+                Zkusit znovu
+              </button>
+            }
+          />
+        ) : (
+          'Načítám data…'
+        )}
+      </main>
+    )
   if (!s)
     return (
       <main className="center">
         <form
-          className="card login form"
+          className="login form"
           onSubmit={(e) => {
             e.preventDefault()
             send('login', fields(e), '')
           }}
         >
           <Brand />
-          <h2>Přihlášení</h2>
+          <h1>Přihlášení</h1>
           <Input
             label="Přihlašovací jméno"
             name="login"
             autoComplete="username"
+            autoCapitalize="none"
           />
           <Input
             label="Heslo"
@@ -296,17 +253,24 @@ function App() {
             name="password"
             autoComplete="current-password"
           />
-          {error && <div className="error">{error}</div>}
-          <button disabled={busy} className="primary">
-            Přihlásit se <ArrowRight />
-          </button>
-          {demo && (
-            <p>
-              Ukázka • admin, tester2 nebo dohled
-              <br />
-              Heslo Chameleon123!
-            </p>
+          {error && (
+            <div className="error" role="alert">
+              {error}
+            </div>
           )}
+          <button disabled={busy} className="primary">
+            {busy ? 'Přihlašuji…' : 'Přihlásit se'}
+          </button>
+          <p className="quiet">
+            {demo ? (
+              <>
+                Ukázka s fiktivními daty. Přihlaste se jako <b>admin</b>,{' '}
+                <b>tester2</b> nebo <b>dohled</b>, heslo je <b>Chameleon123!</b>
+              </>
+            ) : (
+              'Zapomenuté heslo vám nastaví administrátor aplikace.'
+            )}
+          </p>
         </form>
       </main>
     )
@@ -314,11 +278,25 @@ function App() {
     admin = me.roles.includes('admin'),
     tester = me.roles.includes('tester'),
     report = admin || me.roles.includes('viewer')
-  const name = (id) => s.users.find((u) => u.id === id)?.name || '–'
+  const name = (id) => s.users.find((u) => u.id === id)?.name || 'neznámý účet'
   const queue = s.tasks.filter((t) => t.slot || t.can_resolve)
   const family = s.versions
     .filter((v) => v.id === s.current || v.parent === s.current)
     .reverse()
+  const pages = [
+    ['overview', 'Přehled', true],
+    ['queue', 'Moje fronta', tester || queue.length > 0],
+    ['versions', 'Verze', admin],
+    ['scenarios', 'Scénáře', admin || tester],
+    ['groups', 'Skupiny', admin],
+    ['users', 'Uživatelé', admin],
+  ].filter(([, , allowed]) => allowed)
+  const toast = msg && (
+    <div className="toast" role="status">
+      <CheckCircle2 aria-hidden="true" />
+      {msg}
+    </div>
+  )
   const value = {
     ...s,
     admin,
@@ -336,258 +314,181 @@ function App() {
     busy,
     error,
     err,
+    toast,
   }
   return (
     <ctx.Provider value={value}>
-      {nav && <div className="veil" onClick={() => show(false)} />}
-      <aside className={nav ? 'shown' : ''}>
-        <Brand />
-        <nav>
-          {Object.entries(tabs).map(([p, I], i) => {
-            if (
-              (i === 1 && !tester && !queue.length) ||
-              (i === 2 && !admin) ||
-              (i >= 3 && !admin && (!tester || i > 3))
-            )
-              return null
-            return (
-              <React.Fragment key={p}>
-                {i === 3 && <div className="section">Správa</div>}
+      <PageTitle>{pages.find(([id]) => id === page)?.[1]}</PageTitle>
+      <div className="topbar">
+        <div className="wrap">
+          <Brand />
+          <button
+            className="menu"
+            aria-expanded={nav}
+            aria-controls="menu"
+            onClick={() => show(!nav)}
+          >
+            {nav ? <X aria-hidden="true" /> : <Menu aria-hidden="true" />}
+            Nabídka
+          </button>
+          <div id="menu" className={nav ? 'shown' : ''}>
+            <nav aria-label="Hlavní nabídka">
+              {pages.map(([id, label]) => (
                 <button
-                  onClick={() => navigate(p)}
-                  className={page === p ? 'selected' : ''}
+                  key={id}
+                  onClick={() => navigate(id)}
+                  aria-current={page === id ? 'page' : undefined}
                 >
-                  <I />
-                  {p}
-                  {i === 1 && queue.length > 0 && (
-                    <b className="badge">{queue.length}</b>
+                  {label}
+                  {id === 'queue' && queue.length > 0 && (
+                    <b className="number">{queue.length}</b>
                   )}
                 </button>
-              </React.Fragment>
-            )
-          })}
-        </nav>
-        <div className="bottom">
-          <Illustration />
-          <button
-            className="help"
-            onClick={() => {
-              show(false)
-              open('help')
-            }}
-          >
-            <CircleHelp />
-            Nápověda
-          </button>
-          <button
-            className="profile"
-            onClick={() => {
-              show(false)
-              open('account')
-            }}
-          >
-            <span className="avatar">{initials(me.name)}</span>
-            <span>
+              ))}
+            </nav>
+            <button
+              className="plain"
+              onClick={() => {
+                show(false)
+                open('help')
+              }}
+            >
+              Nápověda
+            </button>
+            <button
+              className="plain profile"
+              onClick={() => {
+                show(false)
+                open('account')
+              }}
+            >
+              <span className="avatar" aria-hidden="true">
+                {initials(me.name)}
+              </span>
               {me.name}
-              <small>{role[me.roles[0]]}</small>
-            </span>
-            <ChevronDown />
-          </button>
+            </button>
+          </div>
         </div>
-      </aside>
-      <div className="mobile">
-        <button onClick={() => show(true)}>
-          <Menu />
-        </button>
-        <Brand />
       </div>
-      <main className="content">
-        <div className="wrap">
-          {error && !modal && <div className="error">{error}</div>}
-          {page === 'Dashboard' ? (
-            <Dashboard />
-          ) : page === 'Moje fronta' ? (
-            <Queue />
-          ) : (
-            <Manage page={page} key={page} />
-          )}
-        </div>
+      <main className="wrap content">
+        {error && !modal && (
+          <div className="error" role="alert">
+            {error}
+          </div>
+        )}
+        {page === 'overview' ? (
+          <Overview />
+        ) : page === 'queue' ? (
+          <Queue />
+        ) : (
+          <Manage page={page} key={page} />
+        )}
       </main>
-      {modal && (
+      {modal ? (
         <Dialog key={stack.length + modal.type} back={stack.length > 1} />
-      )}
-      {msg && (
-        <div className="toast" role="status">
-          <CheckCircle2 />
-          {msg}
-        </div>
+      ) : (
+        toast
       )}
     </ctx.Provider>
   )
 }
-function Title({ children, actions }) {
+function PageTitle({ children }) {
+  useEffect(() => {
+    document.title = children + ' – Release Manager'
+  }, [children])
+  return null
+}
+function Title({ children, sub, actions }) {
   return (
     <header>
-      <h1>{children}</h1>
-      <div className="row actions">{actions}</div>
+      <div>
+        <h1>{children}</h1>
+        {sub && <p>{sub}</p>}
+      </div>
+      {actions && <div className="row actions">{actions}</div>}
     </header>
   )
 }
-function Input({ label, area, ...props }) {
-  const Tag = area ? 'textarea' : 'input'
-  return (
-    <label>
-      {label}
-      <Tag required maxLength={area ? 4000 : 150} {...props} />
-    </label>
-  )
-}
-function Empty({ children }) {
-  return <div className="empty">{children}</div>
-}
-function GroupIcon({ group }) {
-  const options = [
-    [/ambul/i, Stethoscope, '#2464ec'],
-    [/hospital|lůž/i, Bed, '#7e51d9'],
-    [/lab/i, FlaskConical, '#079a8b'],
-    [/medika|lé[kč]/i, Pill, '#df821f'],
-    [/radio/i, ScanLine, '#e15486'],
-    [/vykaz|pojišť/i, ClipboardList, '#357dc3'],
-    [/opera/i, HeartPulse, '#dc5961'],
-    [/dokument/i, Files, '#7655be'],
-  ]
-  const [, Icon, c] = options.find(([r]) => r.test(group)) || [
-    null,
-    Folder,
-    '#357dc3',
-  ]
-  return (
-    <span className="groupIcon" style={{ background: c + '12', color: c }}>
-      <Icon />
-    </span>
-  )
-}
-function Status({ state }) {
-  return (
-    <span className={'status ' + state}>
-      <i />
-      {states[state]}
-    </span>
-  )
-}
-function Outcome({ t }) {
-  return (
-    <span className={'status ' + (t.late ? 'late' : t.outcome)}>
-      <i />
-      {t.late
-        ? 'Po termínu'
-        : t.conflict && !t.decision
-          ? 'Rozpor'
-          : singular[t.outcome]}
-    </span>
-  )
-}
-function Bar({ ts }) {
-  return (
-    <div className="bar">
-      {outcomes.map((k) => {
-        const n = count(ts, k)
-        return n ? (
-          <span
-            key={k}
-            style={{ flex: n, background: colors[k] }}
-            title={labels[k] + ' • ' + n}
-          />
-        ) : null
-      })}
-    </div>
-  )
-}
-function Ring({ ts }) {
-  let pos = 0
-  const pct = percent(ts)
-  return (
-    <div className="ring">
-      <svg viewBox="0 0 160 160">
-        {outcomes.map((k) => {
-          const n = (count(ts, k) / ts.length) * 100,
-            start = pos
-          pos += n
-          return n > 0 ? (
-            <circle
-              key={k}
-              cx="80"
-              cy="80"
-              r="70"
-              pathLength="100"
-              fill="none"
-              stroke={colors[k]}
-              strokeWidth="17"
-              strokeDasharray={
-                Math.max(0.15, n - (n === 100 ? 0 : 0.65)) + ' 100'
-              }
-              strokeDashoffset={-start}
-              transform="rotate(-90 80 80)"
-            />
-          ) : null
-        })}
-      </svg>
-      <div>
-        <strong>{pct} %</strong>
-        <small>Dokončeno</small>
-      </div>
-    </div>
-  )
-}
-function Export({ vid }) {
+function Report({ vid }) {
   return (
     <a className="btn" href={'/api/report/' + vid}>
-      <Download />
-      Exportovat PDF
+      <Download aria-hidden="true" />
+      Stáhnout report
     </a>
   )
 }
-function NewVersion() {
-  const { open } = useApp()
-  return (
-    <button className="primary" onClick={() => open('version')}>
-      <Plus />
-      Nová verze
-    </button>
-  )
+
+/* Přehled */
+function summary({ family, tasks, time, name }) {
+  const main = family[0],
+    open = family.filter((v) => v.status === 'open')
+  if (!open.length) {
+    const mood = main.status === 'deployed' ? 'pass' : 'pending'
+    return {
+      mood,
+      title: `Verze ${main.number} je ${versionLabel[main.status].toLowerCase()}`,
+      sub: main.approver
+        ? `Schválení nasazení: ${main.approver}, ${day(main.approved)}`
+        : 'Výsledky jsou uzamčené.',
+    }
+  }
+  const live = tasks.filter((t) => open.some((v) => v.id === t.vid)),
+    n = blocks(live),
+    late = live.filter((t) => t.late).length,
+    left = count(live, 'pending'),
+    failed = count(live, 'fail')
+  const next = open
+    .filter(
+      (v) =>
+        deadline(v.created) > time &&
+        live.some((t) => t.vid === v.id && t.outcome === 'pending'),
+    )
+    .sort((a, b) => a.created - b.created)[0]
+  const progress = left
+    ? `Zbývá provést ${tests(left)}.`
+    : 'Všechny testy jsou hotové.'
+  const term = next
+    ? ` Termín verze ${next.number} vyprší ${inTime(next.created, time)}.`
+    : ''
+  if (n)
+    return {
+      mood: 'fail',
+      title: `Nasazení brání ${blockers(n)}`,
+      sub: progress + (late ? ` Po termínu: ${late}.` : '') + term,
+    }
+  if (late)
+    return {
+      mood: 'unable',
+      title: `${tests(late)} po termínu`,
+      sub: 'Blokry nejsou evidované.' + term,
+    }
+  if (left)
+    return {
+      mood: 'run',
+      title: `Zbývá provést ${tests(left)}`,
+      sub: 'Blokry nejsou evidované.' + term,
+    }
+  return {
+    mood: 'pass',
+    title: 'Testování je hotové, bez blokrů',
+    sub: failed
+      ? `Neúspěšné testy bez označení blokru: ${failed}.`
+      : 'Všechny testy mají zapsaný výsledek.',
+  }
 }
-function VersionItem({ v }) {
-  const { open } = useApp(),
-    Icon = v.parent ? GitBranch : Box
-  return (
-    <button className="version" onClick={() => open('release', { id: v.id })}>
-      <span className={'cube ' + (v.parent ? 'branch' : '')}>
-        <Icon />
-      </span>
-      <span className="vname">
-        {v.number}
-        <small>{v.parent ? 'Přírůstková' : 'Hlavní'}</small>
-      </span>
-      <Status state={v.status} />
-      <span className="deadline" title={'Termín testování ' + due(v)}>
-        <CalendarDays />
-        {dueDate(v)}
-      </span>
-      <ChevronRight className="chev" />
-    </button>
-  )
-}
-function Dashboard() {
-  const { admin, report, current, family, tasks, open, navigate } = useApp()
+function Overview() {
+  const app = useApp()
+  const { admin, report, current, family, tasks, open, navigate, name } = app
   const [version, select] = useState(0),
-    [filter, setFilter] = useState(''),
-    [show, more] = useState(false)
+    [filter, setFilter] = useState('')
+  if (!current) return <Setup />
+  const all = tasks.filter((t) => family.some((v) => v.id === t.vid))
+  const { mood, title, sub } = summary({ ...app, tasks: all })
+  const list = (ts, title) => open('list', { ids: ts.map((t) => t.id), title })
+  const n = blocks(all),
+    late = all.filter((t) => t.late)
   const vid = family.some((v) => v.id === version) ? version : 0
-  const ts = tasks.filter((t) =>
-    vid ? t.vid === vid : family.some((v) => v.id === t.vid),
-  )
-  const n = blocks(ts),
-    late = ts.filter((t) => t.late).length
+  const ts = vid ? all.filter((t) => t.vid === vid) : all
   const visible = ts.filter(
     (t) =>
       !filter ||
@@ -596,455 +497,611 @@ function Dashboard() {
       (filter === 'late' && t.late) ||
       (filter === 'dual' && t.dual),
   )
-  const list = (ts, title) => open('list', { ids: ts.map((t) => t.id), title })
   const groups = grouped(visible)
   return (
     <>
       <Title
+        sub={sub}
         actions={
-          <>
-            {report && current && <Export vid={current} />}
-            {admin && <NewVersion />}
-          </>
+          (report || admin) && (
+            <>
+              {report && <Report vid={current} />}
+              {admin && (
+                <button className="primary" onClick={() => open('version')}>
+                  <Plus aria-hidden="true" />
+                  Nová verze
+                </button>
+              )}
+            </>
+          )
         }
       >
-        Dashboard
+        {title}
       </Title>
-      {!current ? (
-        <div className="card welcome">
-          <Box />
-          <h2>Zatím tu není žádná verze</h2>
-          {admin ? (
-            <>
-              <p>
-                Vytvořte účty testerů, skupiny a scénáře. Potom založte hlavní
-                verzi.
-              </p>
-              <div className="row">
-                {['Uživatelé', 'Skupiny', 'Scénáře'].map((p) => (
-                  <button key={p} onClick={() => navigate(p)}>
-                    {p}
-                    <ChevronRight />
-                  </button>
-                ))}
-              </div>
-            </>
-          ) : (
-            <p>Po založení verze se zde objeví průběh testování.</p>
-          )}
+      <section className={'branch ' + mood} aria-label="Průběh testování">
+        <div className="twig" style={{ '--done': percent(all) + '%' }}>
+          <Mascot />
+          <Bar ts={all} />
         </div>
-      ) : (
-        <>
-          <section className="overview">
-            <article className="card summary">
-              <div className="spread">
-                <h2>Průběh testování</h2>
-                <span className="muted">{ts.length} testů</span>
-              </div>
-              <div className="chart">
-                <Ring ts={ts} />
-                <div className="legend">
-                  {outcomes.map((k) => (
-                    <button
-                      key={k}
-                      onClick={() =>
-                        list(
-                          ts.filter((t) => t.outcome === k),
-                          labels[k],
-                        )
-                      }
-                    >
-                      <i style={{ background: colors[k] }} />
-                      {labels[k]}
-                      <b>{count(ts, k)}</b>
-                    </button>
-                  ))}
-                </div>
-              </div>
-              <div className="summaryFoot">
-                <button
-                  onClick={() =>
-                    list(
-                      ts.filter((t) => t.blocker),
-                      'Blokry nasazení',
-                    )
-                  }
-                  className="link"
-                >
-                  <ShieldAlert className="red" />
-                  Blokry nasazení{' '}
-                  <b className={n ? 'badCount' : 'badge'}>{n}</b>
-                  <ChevronRight className="chev" />
-                </button>
-                {late > 0 && (
-                  <button
-                    className="link red"
-                    onClick={() =>
-                      list(
-                        ts.filter((t) => t.late),
-                        'Po termínu',
-                      )
-                    }
-                  >
-                    <Clock3 />
-                    {late} po termínu
-                  </button>
-                )}
-              </div>
-            </article>
-            <article className="card releases">
-              <div className="spread">
-                <h2>Přehled verzí</h2>
-                {admin && (
-                  <button
-                    className="link blue"
-                    onClick={() => navigate('Verze')}
-                  >
-                    Všechny verze
-                    <ArrowRight />
-                  </button>
-                )}
-              </div>
-              <div className="versionList">
-                {family.map((v) => (
-                  <VersionItem key={v.id} v={v} />
-                ))}
-              </div>
-            </article>
-          </section>
-          <section className="card stats">
-            <div className="spread statsTop">
-              <h2>Testování podle skupin</h2>
-              <div className="row">
-                <div className="selectWrap">
-                  <Layers />
-                  <select
-                    value={vid}
-                    onChange={(e) => select(+e.target.value)}
-                    aria-label="Verze"
-                  >
-                    <option value={0}>Všechny verze</option>
-                    {family.map((v) => (
-                      <option key={v.id} value={v.id}>
-                        Verze {v.number}
-                      </option>
-                    ))}
-                  </select>
-                  <ChevronDown />
-                </div>
-                <button
-                  onClick={() => more(!show)}
-                  className={filter || show ? 'tint' : ''}
-                >
-                  <SlidersHorizontal />
-                  Filtry{filter ? ' (1)' : ''}
-                </button>
-              </div>
-            </div>
-            {show && (
-              <div className="filters">
-                {Object.entries({
-                  '': 'Vše',
-                  ...labels,
-                  blocker: 'Blokry',
-                  late: 'Po termínu',
-                  dual: 'Dvojí kontrola',
-                }).map(([k, l]) => (
-                  <button
-                    key={k}
-                    className={filter === k ? 'tint' : ''}
-                    onClick={() => setFilter(k)}
-                  >
-                    {l}
-                  </button>
-                ))}
-              </div>
+        <div className="legend">
+          {outcomes.map((k) => (
+            <button
+              key={k}
+              className="plain"
+              disabled={!count(all, k)}
+              onClick={() =>
+                list(
+                  all.filter((t) => t.outcome === k),
+                  outcomePlural[k] + ' testy',
+                )
+              }
+            >
+              <Mark k={k} />
+              {outcomePlural[k]}
+              <b>{count(all, k)}</b>
+            </button>
+          ))}
+          <span className="legend-end">
+            {late.length > 0 && (
+              <button
+                className="plain bad"
+                onClick={() => list(late, 'Testy po termínu')}
+              >
+                <Clock3 aria-hidden="true" />
+                Po termínu
+                <b>{late.length}</b>
+              </button>
             )}
-            <div className="table">
-              <div className="tr th">
-                <span>Skupina</span>
-                <span>Průběh</span>
-                {outcomes.map((k) => (
-                  <span key={k}>
-                    <i style={{ background: colors[k] }} />
-                    {labels[k]}
-                  </span>
-                ))}
-                <span>Blokry</span>
-                <span />
-              </div>
-              {groups.map((tests) => {
-                const g = tests[0],
-                  all = ts.filter((t) => t.gid === g.gid)
-                return (
-                  <button
-                    className="tr"
-                    key={g.gid}
-                    onClick={() => list(tests, g.group_name)}
-                  >
-                    <span>
-                      <GroupIcon group={g.group_name} />
-                      <span className="groupLabel">
-                        {g.group_name}
-                        <span className="mobileCounts">
-                          {outcomes.map((k) => (
-                            <small
+            <button
+              className={'plain' + (n ? ' bad' : '')}
+              disabled={!n}
+              onClick={() =>
+                list(
+                  all.filter((t) => t.blocker),
+                  'Blokry nasazení',
+                )
+              }
+            >
+              <ShieldAlert aria-hidden="true" />
+              Blokry
+              <b>{n}</b>
+            </button>
+          </span>
+        </div>
+      </section>
+      <div className="columns">
+        <section>
+          <div className="section-head">
+            <h2>Skupiny</h2>
+            <Select
+              value={vid}
+              onChange={(e) => select(+e.target.value)}
+              aria-label="Verze"
+            >
+              <option value={0}>Všechny verze</option>
+              {family.map((v) => (
+                <option key={v.id} value={v.id}>
+                  Verze {v.number}
+                </option>
+              ))}
+            </Select>
+            <Select
+              value={filter}
+              onChange={(e) => setFilter(e.target.value)}
+              aria-label="Výsledek"
+            >
+              <option value="">Všechny výsledky</option>
+              {outcomes.map((k) => (
+                <option key={k} value={k}>
+                  {outcomePlural[k]}
+                </option>
+              ))}
+              <option value="blocker">Blokry</option>
+              <option value="late">Po termínu</option>
+              <option value="dual">Dvojí kontrola</option>
+            </Select>
+          </div>
+          <div className="panel">
+            {groups.length ? (
+              <table>
+                <thead>
+                  <tr>
+                    <th>Skupina a hlavní tester</th>
+                    <th>Hotovo</th>
+                    {outcomes.map((k) => (
+                      <th key={k} className="num wide-only">
+                        <span title={outcomePlural[k]}>
+                          <Mark k={k} />
+                          <span className="visually-hidden">
+                            {outcomePlural[k]}
+                          </span>
+                        </span>
+                      </th>
+                    ))}
+                    <th className="num">Blokry</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {groups.map((shown) => {
+                    const g = shown[0],
+                      rows = ts.filter((t) => t.gid === g.gid),
+                      overdue = rows.some((t) => t.late)
+                    return (
+                      <tr key={g.gid}>
+                        <th scope="row">
+                          <GroupIcon group={g.group_name} />
+                          <span>
+                            <button
+                              className="plain cover"
+                              onClick={() => list(shown, g.group_name)}
+                            >
+                              {g.group_name}
+                            </button>
+                            <small>{name(g.lead)}</small>
+                          </span>
+                        </th>
+                        <td className="progress">
+                          <Bar ts={rows} />
+                          <b>{percent(rows)} %</b>
+                        </td>
+                        {outcomes.map((k) => {
+                          const c = count(rows, k)
+                          return (
+                            <td
                               key={k}
                               className={
-                                k === 'pending' && all.some((t) => t.late)
-                                  ? 'red'
-                                  : ''
+                                'num wide-only' +
+                                (c ? '' : ' zero') +
+                                (k === 'pending' && overdue ? ' bad' : '')
                               }
                             >
-                              <i style={{ background: colors[k] }} />
-                              {count(all, k)}
-                            </small>
-                          ))}
-                        </span>
-                      </span>
-                    </span>
-                    <span className="progress">
-                      <Bar ts={all} />
-                      <b>{percent(all)} %</b>
-                    </span>
-                    {outcomes.map((k) => (
-                      <span
-                        key={k}
-                        className={
-                          k === 'pending' && all.some((t) => t.late)
-                            ? 'red'
-                            : ''
-                        }
-                      >
-                        {count(all, k)}
-                      </span>
-                    ))}
-                    <span>
-                      {blocks(all) ? (
-                        <b className="badCount">{blocks(all)}</b>
-                      ) : (
-                        <em>–</em>
-                      )}
-                    </span>
-                    <ChevronRight className="chev" />
+                              {c}
+                            </td>
+                          )
+                        })}
+                        <td className={'num' + (blocks(rows) ? '' : ' zero')}>
+                          {blocks(rows) ? (
+                            <b className="number bad">{blocks(rows)}</b>
+                          ) : (
+                            0
+                          )}
+                        </td>
+                      </tr>
+                    )
+                  })}
+                </tbody>
+              </table>
+            ) : (
+              <Empty
+                title="Výběru neodpovídá žádný test"
+                action={
+                  <button
+                    onClick={() => {
+                      select(0)
+                      setFilter('')
+                    }}
+                  >
+                    Zobrazit všechny skupiny
                   </button>
-                )
-              })}
-            </div>
-            {!groups.length && <Empty>Výběru neodpovídají žádné testy.</Empty>}
-          </section>
-        </>
-      )}
+                }
+              />
+            )}
+          </div>
+        </section>
+        <section>
+          <div className="section-head">
+            <h2>Verze</h2>
+            {admin && (
+              <button
+                className="plain link"
+                onClick={() => navigate('versions')}
+              >
+                Všechny verze
+              </button>
+            )}
+          </div>
+          <div className="versions">
+            {family.map((v) => (
+              <VersionItem key={v.id} v={v} />
+            ))}
+          </div>
+        </section>
+      </div>
     </>
   )
 }
-function SearchBox({ value, set, placeholder = 'Hledat scénář…' }) {
+function Setup() {
+  const { admin, users, groups, scenarios, navigate, open } = useApp()
+  if (!admin)
+    return (
+      <>
+        <Title sub="Průběh testování se tu objeví, jakmile administrátor založí hlavní verzi.">
+          Zatím není co testovat
+        </Title>
+      </>
+    )
+  const testers = users.filter((u) => u.active && u.roles.includes('tester'))
+  const steps = [
+    [
+      'Založte testery',
+      'Skupina potřebuje hlavního testera a zástup, tedy alespoň dva účty.',
+      testers.length > 1,
+      () => navigate('users'),
+      'Přejít na uživatele',
+    ],
+    [
+      'Vytvořte skupiny',
+      'Každá skupina odpovídá jedné oblasti NIS, například ambulancím.',
+      groups.length > 0,
+      () => navigate('groups'),
+      'Přejít na skupiny',
+    ],
+    [
+      'Přidejte scénáře',
+      'Scénář popisuje kroky testu a výsledek, který má tester vidět.',
+      scenarios.length > 0,
+      () => navigate('scenarios'),
+      'Přejít na scénáře',
+    ],
+    [
+      'Založte hlavní verzi',
+      'Od založení mají testeři na otestování 48 hodin.',
+      false,
+      () => open('version'),
+      'Nová verze',
+    ],
+  ]
+  const next = steps.findIndex(([, , done]) => !done)
   return (
-    <div className="search">
-      <Search />
-      <input
-        placeholder={placeholder}
-        value={value}
-        onChange={(e) => set(e.target.value)}
-      />
-    </div>
+    <>
+      <Title sub="Než založíte první verzi, připravte testery, skupiny a scénáře.">
+        Příprava testování
+      </Title>
+      <ol className="steps panel">
+        {steps.map(([title, text, done, go, label], i) => (
+          <li key={title} className={done ? 'done' : ''}>
+            <span className="step">
+              {done ? <Check aria-label="Hotovo" /> : i + 1}
+            </span>
+            <div>
+              <h2>{title}</h2>
+              <p>{text}</p>
+            </div>
+            {i <= next && (
+              <button className={i === next ? 'primary' : ''} onClick={go}>
+                {label}
+              </button>
+            )}
+          </li>
+        ))}
+      </ol>
+    </>
   )
 }
+function VersionItem({ v }) {
+  const { open, tasks, time } = useApp(),
+    ts = tasks.filter((t) => t.vid === v.id)
+  const live = v.status === 'open' && count(ts, 'pending') > 0
+  return (
+    <button
+      className={'plain version' + (v.parent ? ' patch' : '')}
+      onClick={() => open('release', { id: v.id })}
+    >
+      <span className="version-number">{v.number}</span>
+      <span className="grow">
+        {v.parent ? 'Přírůstková' : 'Hlavní'}
+        <small
+          className={live && deadline(v.created) < time ? 'bad' : ''}
+          title={'Termín ' + stamp(deadline(v.created))}
+        >
+          {live
+            ? remaining(v.created, time)
+            : v.status === 'open' && ts.length
+              ? 'otestováno'
+              : 'založena ' + shortDay(v.created)}
+        </small>
+      </span>
+      <VersionStatus state={v.status} />
+      {ts.length > 0 && <Bar ts={ts} />}
+    </button>
+  )
+}
+
+/* Fronta a seznamy testů */
+const NotFound = ({ q, reset }) => (
+  <Empty
+    title={q ? `Hledání „${q}“ nic nenašlo` : 'Výběru nic neodpovídá'}
+    action={<button onClick={reset}>Zrušit výběr</button>}
+  />
+)
 function Queue() {
-  const { queue, versions } = useApp()
+  const { queue, versions, time } = useApp()
   const [q, set] = useState(''),
     [vid, select] = useState(0)
   const ts = queue.filter(
     (t) => (!vid || t.vid === vid) && match(t.name + ' ' + t.group_name, q),
   )
+  const next = [...queue].sort((a, b) => a.started - b.started)[0]
+  if (!queue.length)
+    return (
+      <Title sub="Nový test se tu objeví, jakmile administrátor založí verzi, která zahrnuje vaši skupinu.">
+        Máte hotovo
+      </Title>
+    )
   return (
     <>
-      <Title>Moje fronta</Title>
-      <div className="row mb">
-        <SearchBox value={q} set={set} />
-        <select value={vid} onChange={(e) => select(+e.target.value)}>
+      <Title
+        sub={`Nejbližší termín: ${stamp(deadline(next.started))}, ${remaining(next.started, time)}.`}
+      >
+        {plural(queue.length, 'test čeká', 'testy čekají', 'testů čeká')} na vás
+      </Title>
+      <div className="toolbar">
+        <SearchBox value={q} set={set} label="Hledat scénář nebo skupinu" />
+        <Select
+          value={vid}
+          onChange={(e) => select(+e.target.value)}
+          aria-label="Verze"
+        >
           <option value={0}>Všechny verze</option>
           {versions
             .filter((v) => v.status === 'open')
             .map((v) => (
               <option key={v.id} value={v.id}>
-                {v.number}
+                Verze {v.number}
               </option>
             ))}
-        </select>
+        </Select>
       </div>
       {grouped(ts).map((group) => (
-        <section className="card block" key={group[0].gid}>
-          <h2 className="row">
+        <section className="group" key={group[0].gid}>
+          <div className="section-head">
             <GroupIcon group={group[0].group_name} />
-            {group[0].group_name}
-            <b className="badge">{group.length}</b>
-          </h2>
-          <Tasks ts={group} />
+            <h2>{group[0].group_name}</h2>
+            <span className="quiet">{tests(group.length)}</span>
+          </div>
+          <div className="panel">
+            <Tasks ts={group} queue />
+          </div>
         </section>
       ))}
       {!ts.length && (
-        <Empty>
-          {queue.length ? 'Nic nenalezeno.' : 'Nemáte žádné čekající testy.'}
-        </Empty>
+        <NotFound
+          q={q}
+          reset={() => {
+            set('')
+            select(0)
+          }}
+        />
       )}
     </>
   )
 }
-function Tasks({ ts }) {
-  const { open } = useApp()
+function Tasks({ ts, queue }) {
+  const { open, time } = useApp()
   return (
     <div className="tasks">
-      {ts.map((t) => (
-        <button
-          key={t.id}
-          className="item"
-          onClick={() => open('test', { id: t.id })}
-        >
-          <b className="badge">{t.number}</b>
-          <span className="grow">
-            {t.name}
-            <small>
-              {t.group_name}
-              {t.dual ? ' · Dvojí kontrola' : ''}
-              {t.outcome === 'pending'
-                ? ' · Do ' + format(t.started + 172800)
-                : ''}
-            </small>
-          </span>
-          {t.blocker && <ShieldAlert className="red" />}
-          <Outcome t={t} />
-          <ChevronRight className="chev" />
-        </button>
-      ))}
-      {!ts.length && <Empty>Žádné testy</Empty>}
+      {ts.map((t) => {
+        const waiting = t.outcome === 'pending' && t.state === 'open'
+        return (
+          <button
+            key={t.id}
+            className="plain item"
+            onClick={() => open('test', { id: t.id })}
+          >
+            <span className="tag">{t.number}</span>
+            <span className="grow">
+              {t.name}
+              <small>
+                {[
+                  !queue && t.group_name,
+                  t.dual && 'dvojí kontrola',
+                  waiting && remaining(t.started, time),
+                ]
+                  .filter(Boolean)
+                  .join(', ')}
+              </small>
+            </span>
+            {t.blocker && (
+              <span className="bad with-icon">
+                <ShieldAlert aria-hidden="true" />
+                Blokr
+              </span>
+            )}
+            {(!queue || t.late || t.conflict) && <Outcome t={t} />}
+            <ChevronRight className="chev" aria-hidden="true" />
+          </button>
+        )
+      })}
     </div>
   )
 }
+
+/* Správa */
+const kinds = {
+  versions: {
+    title: 'Verze',
+    type: 'version',
+    add: 'Nová verze',
+    search: 'Hledat podle čísla verze',
+    empty: 'Zatím tu není žádná verze',
+    hint: 'Hlavní verze převezme všechny aktivní scénáře. Přírůstková ověřuje opravy.',
+  },
+  groups: {
+    title: 'Skupiny',
+    type: 'group',
+    add: 'Nová skupina',
+    search: 'Hledat skupinu',
+    empty: 'Zatím tu není žádná skupina',
+    hint: 'Skupina spojuje scénáře jedné oblasti s testery, kteří za ni odpovídají.',
+  },
+  users: {
+    title: 'Uživatelé',
+    type: 'user',
+    add: 'Nový uživatel',
+    search: 'Hledat podle jména nebo přihlášení',
+  },
+  scenarios: {
+    title: 'Scénáře',
+    type: 'scenario',
+    add: 'Nový scénář',
+    search: 'Hledat scénář',
+    empty: 'Zatím tu není žádný scénář',
+    hint: 'Scénář popisuje kroky testu a výsledek, který má tester vidět.',
+  },
+}
 function Manage({ page }) {
-  const { admin, open, users, groups, scenarios, versions, name } = useApp()
+  const app = useApp()
+  const { admin, open, groups, name } = app
   const [q, set] = useState(''),
     [gid, select] = useState(0)
-  const [add, type] = {
-    Verze: ['Nová verze', 'version'],
-    Skupiny: ['Nová skupina', 'group'],
-    Uživatelé: ['Nový uživatel', 'user'],
-    Scénáře: ['Nový scénář', 'scenario'],
-  }[page]
-  const entries = {
-    version: versions,
-    group: groups,
-    user: users,
-    scenario: scenarios,
-  }[type]
+  const { title, type, add, search, empty, hint } = kinds[page],
+    entries = app[page]
   const list = entries.filter(
     (item) =>
       (!gid || item.gid === gid) &&
       match((item.name || item.number) + ' ' + (item.login || ''), q),
   )
+  const create = (
+    <button className="primary" onClick={() => open(type, { gid })}>
+      <Plus aria-hidden="true" />
+      {add}
+    </button>
+  )
+  if (!entries.length)
+    return (
+      <>
+        <Title>{title}</Title>
+        <div className="panel">
+          <Empty title={empty} action={create}>
+            {hint}
+          </Empty>
+        </div>
+      </>
+    )
   return (
     <>
-      <Title
-        actions={
-          <button className="primary" onClick={() => open(type, { gid })}>
-            <Plus />
-            {add}
-          </button>
-        }
-      >
-        {page}
-      </Title>
-      <div className="row mb">
-        <SearchBox value={q} set={set} placeholder="Hledat…" />
+      <Title actions={create}>{title}</Title>
+      <div className="toolbar">
+        <SearchBox value={q} set={set} label={search} />
         {type === 'scenario' && (
-          <select value={gid} onChange={(e) => select(+e.target.value)}>
+          <Select
+            value={gid}
+            onChange={(e) => select(+e.target.value)}
+            aria-label="Skupina"
+          >
             <option value={0}>Všechny skupiny</option>
             {groups.map((g) => (
               <option key={g.id} value={g.id}>
                 {g.name}
               </option>
             ))}
-          </select>
+          </Select>
         )}
       </div>
-      <div className="card block">
+      <div className={'panel ' + (type === 'version' ? 'version-table' : '')}>
         {list.map((item) => {
           const { id } = item
           if (type === 'version') return <VersionItem v={item} key={id} />
-          const sub =
-            type === 'group'
-              ? 'Hlavní tester – ' +
-                name(item.lead) +
-                '  ·  Zástupy – ' +
-                item.backups.map(name).join(', ')
-              : type === 'user'
-                ? item.login +
-                  '  ·  ' +
-                  item.roles.map((r) => role[r]).join(', ') +
-                  (item.editable ? '  ·  Úpravy výsledků' : '') +
-                  (item.active ? '' : '  ·  Neaktivní')
-                : groups.find((g) => g.id === item.gid)?.name
           return (
-            <div key={id} className="row manage">
+            <div key={id} className="manage">
               <button
-                className="item grow"
+                className="plain item"
                 onClick={() => open(type, { item })}
               >
                 {type === 'group' ? (
                   <GroupIcon group={item.name} />
                 ) : type === 'user' ? (
-                  <span className="avatar">{initials(item.name)}</span>
-                ) : (
-                  <FileText />
-                )}
+                  <span className="avatar" aria-hidden="true">
+                    {initials(item.name)}
+                  </span>
+                ) : null}
                 <span className="grow">
                   {item.name}
-                  <small>{sub}</small>
+                  <small>
+                    {type === 'group'
+                      ? `Testuje ${name(item.lead)}, ${item.backups.length > 1 ? 'zástupy' : 'zástup'} ${item.backups.map(name).join(', ')}`
+                      : type === 'user'
+                        ? item.login
+                        : groups.find((g) => g.id === item.gid)?.name}
+                  </small>
                 </span>
-                {type === 'scenario' ? <ChevronRight /> : <Pencil />}
+                {type === 'user' && (
+                  <span className="user-roles">
+                    {item.roles.map((r) => roleLabel[r]).join(', ')}
+                    <small>
+                      {!item.active
+                        ? 'Neaktivní účet'
+                        : item.editable
+                          ? 'Smí měnit zapsané výsledky'
+                          : ''}
+                    </small>
+                  </span>
+                )}
+                <ChevronRight className="chev" aria-hidden="true" />
               </button>
               {admin && type !== 'user' && (
                 <button
-                  className="icon"
+                  className="plain icon"
                   title="Archivovat"
+                  aria-label={'Archivovat ' + item.name}
                   onClick={() => open('archive', { item, kind: type })}
                 >
-                  <Trash2 />
+                  <Archive aria-hidden="true" />
                 </button>
               )}
             </div>
           )
         })}
         {!list.length && (
-          <Empty>
-            {q ? 'Nic nenalezeno.' : 'Zatím zde nejsou žádné záznamy.'}
-          </Empty>
+          <NotFound
+            q={q}
+            reset={() => {
+              set('')
+              select(0)
+            }}
+          />
         )}
       </div>
     </>
   )
 }
+
+/* Dialogy */
 function Dialog({ back }) {
-  const { modal: m, close, error, busy, load, err } = useApp()
-  const titles = {
-    user: m.item ? 'Správa účtu' : 'Nový uživatel',
-    scenario: m.item ? 'Detail scénáře' : 'Nový scénář',
-    group: m.item ? 'Obsazení skupiny' : 'Nová skupina',
-    archive: 'Archivovat záznam?',
-    version: 'Nová verze',
-    release: 'Detail verze',
-    close: 'Uzavřít verzi',
-    list: m.title,
-    test: 'Detail testu',
-    account: 'Můj účet',
-    password: 'Změna hesla',
-    history: 'Historie změn',
-    edit: 'Upravit výsledek',
-    assignment: 'Delegování testera',
-    dual: 'Aktivovat dvojí kontrolu?',
-    help: 'Nápověda',
-    blocker: 'Překvalifikování blokru',
-  }
+  const {
+    modal: m,
+    close,
+    error,
+    busy,
+    load,
+    err,
+    toast,
+    tasks,
+    versions,
+  } = useApp()
+  const version = () => versions.find((v) => v.id === m.id)
+  const title = {
+    user: () => (m.item ? 'Upravit uživatele' : 'Nový uživatel'),
+    scenario: () => (m.item ? m.item.name : 'Nový scénář'),
+    group: () => (m.item ? 'Obsazení skupiny ' + m.item.name : 'Nová skupina'),
+    archive: () =>
+      m.kind === 'group' ? 'Archivovat skupinu?' : 'Archivovat scénář?',
+    version: () => 'Nová verze',
+    release: () =>
+      (version().parent ? 'Přírůstková verze ' : 'Hlavní verze ') +
+      version().number,
+    close: () => 'Uzavřít verzi ' + version().number,
+    list: () => m.title,
+    test: () => tasks.find((t) => t.id === m.id)?.name || 'Test',
+    account: () => 'Můj účet',
+    password: () => 'Změnit heslo',
+    history: () => 'Historie testu',
+    edit: () => 'Upravit výsledek',
+    assignment: () => 'Delegovat test',
+    dual: () => 'Zapnout dvojí kontrolu?',
+    help: () => 'Nápověda',
+    blocker: () => (m.on ? 'Zrušit označení blokru?' : 'Označit jako blokr?'),
+  }[m.type]()
   const View =
     {
       user: UserForm,
@@ -1063,7 +1120,8 @@ function Dialog({ back }) {
       help: Help,
     }[m.type] || Confirm
   const ref = useRef()
-  useEffect(() => {
+  // Layout effect zavře dialog ještě v DOM, takže se fokus vrátí na místo otevření.
+  useLayoutEffect(() => {
     const d = ref.current
     d.showModal()
     return () => d.close()
@@ -1071,9 +1129,18 @@ function Dialog({ back }) {
   return (
     <dialog
       ref={ref}
+      aria-labelledby="dialog-title"
       onCancel={(e) => e.preventDefault()}
       className={
-        ['release', 'test', 'list', 'version', 'history'].includes(m.type)
+        [
+          'release',
+          'test',
+          'list',
+          'version',
+          'history',
+          'scenario',
+          'edit',
+        ].includes(m.type)
           ? 'wide'
           : ''
       }
@@ -1081,77 +1148,91 @@ function Dialog({ back }) {
         if (e.target === ref.current && !busy) close()
       }}
     >
-      <div className="dialogBody">
-        <div className="spread dialogHeader">
-          <h2 className="row">
-            {back && (
-              <button className="icon" aria-label="Zpět" onClick={close}>
-                <ChevronLeft />
-              </button>
-            )}
-            {titles[m.type]}
-          </h2>
-          <button className="icon" aria-label="Zavřít" onClick={close}>
-            <X />
+      <div className="dialog-head">
+        {back && (
+          <button className="plain icon" aria-label="Zpět" onClick={close}>
+            <ArrowLeft aria-hidden="true" />
           </button>
-        </div>
+        )}
+        <h2 id="dialog-title">{title}</h2>
+        <button className="plain icon" aria-label="Zavřít" onClick={close}>
+          <X aria-hidden="true" />
+        </button>
+      </div>
+      <div className="dialog-body">
         {error && (
-          <div className="error">
+          <div className="error" role="alert">
             {error}{' '}
             <button
-              className="link"
+              className="plain link"
               onClick={() => {
                 err('')
                 load()
               }}
             >
-              Obnovit data
+              Načíst aktuální data
             </button>
           </div>
         )}
         <View {...m} />
       </div>
+      {toast}
     </dialog>
   )
 }
-function Submit({ label = 'Uložit' }) {
+function Submit({ label, cancel = 'Zrušit', danger }) {
   const { busy, close } = useApp()
   return (
     <footer>
       <button type="button" onClick={close}>
-        Zrušit
+        {cancel}
       </button>
-      <button disabled={busy} className="primary">
+      <button disabled={busy} className={danger ? 'danger' : 'primary'}>
         {label}
       </button>
     </footer>
   )
 }
-function Choice({ children, ...props }) {
+function Facts({ items }) {
   return (
-    <label className="check">
-      <input type="checkbox" {...props} />
-      {children}
-    </label>
+    <dl className="facts">
+      {items
+        .filter(([, v]) => v)
+        .map(([k, v]) => (
+          <div key={k}>
+            <dt>{k}</dt>
+            <dd>{v}</dd>
+          </div>
+        ))}
+    </dl>
   )
 }
 function Account() {
   const { me, open, send, demo } = useApp()
   return (
     <div className="form">
-      <h3>
-        {me.name} · {me.login}
-      </h3>
-      <div>{me.roles.map((r) => role[r]).join(', ')}</div>
-      {demo && <p>Ukázková databáze · Vkládejte jen fiktivní údaje.</p>}
-      <button onClick={() => open('password')}>
-        <KeyRound />
-        Změnit heslo
-      </button>
-      <button onClick={() => send('logout', {}, '')}>
-        <LogOut />
-        Odhlásit se
-      </button>
+      <Facts
+        items={[
+          ['Jméno', me.name],
+          ['Přihlašovací jméno', me.login],
+          ['Role', me.roles.map((r) => roleLabel[r]).join(', ')],
+        ]}
+      />
+      {demo && (
+        <Note icon={TriangleAlert} tone="warn">
+          Toto je ukázka. Zapisujte jen fiktivní údaje.
+        </Note>
+      )}
+      <div className="row flex">
+        <button onClick={() => open('password')}>
+          <KeyRound aria-hidden="true" />
+          Změnit heslo
+        </button>
+        <button onClick={() => send('logout', {}, '')}>
+          <LogOut aria-hidden="true" />
+          Odhlásit se
+        </button>
+      </div>
     </div>
   )
 }
@@ -1172,54 +1253,75 @@ function Password() {
         name="old"
         autoComplete="current-password"
       />
-      <PasswordInput />
-      <Submit />
+      <PasswordInput
+        label="Nové heslo"
+        hint="Nejméně 12 znaků. Na ostatních zařízeních vás změna odhlásí."
+      />
+      <Submit label="Změnit heslo" />
     </form>
   )
 }
-function PasswordInput({ optional = false }) {
+function PasswordInput(props) {
   return (
     <Input
-      label={
-        (optional ? 'Nové heslo (prázdné ponechá stávající)' : 'Heslo') +
-        ' · min. 12 znaků'
-      }
       type="password"
       name="password"
       autoComplete="new-password"
       minLength={12}
       maxLength={256}
-      required={!optional}
+      {...props}
     />
   )
 }
 function Help() {
   return (
-    <div className="form text">
-      <h3>Testování NIS Chameleon</h3>
-      <p>
-        V části Moje fronta vyberte test. Proveďte všechny kroky na testovací
-        databázi, případně přiložte snímek a potvrďte výsledek. Neúspěšný test
-        vyžaduje odkaz na požadavek v helpdesku.
-      </p>
-      <h3>Dvojí kontrola</h3>
-      <p>
-        Hlavní tester a zástup zapisují výsledek nezávisle. Při rozporu najde
-        pověřený tester úkol k rozhodnutí ve své frontě.
-      </p>
-      <h3>Verze a termíny</h3>
-      <p>
-        Na testování je 48 hodin. Časy odpovídají pásmu Evropa/Praha. Dashboard
-        uvádí poslední hlavní verzi a její opravy. PDF obsahuje celou tuto sadu
-        bez ohledu na filtr.
-      </p>
-      <h3>Správa</h3>
-      <p>
-        Administrátor založí účty, přiřadí testery do skupin a přidá scénáře. V
-        detailu verze může nastavit dvojí kontrolu podle skupin, exportovat
-        report nebo verzi uzavřít. Jednotlivé testy lze delegovat v detailu
-        testu.
-      </p>
+    <div className="form help">
+      <section>
+        <h3>Jak otestovat scénář</h3>
+        <p>
+          V části Moje fronta otevřete test a proveďte všechny kroky v testovací
+          databázi. Pak zvolte výsledek. Neúspěšný test potřebuje odkaz na
+          požadavek v helpdesku.
+        </p>
+      </section>
+      <section>
+        <h3>Do kdy testovat</h3>
+        <p>
+          Na každou verzi je 48 hodin od založení. Časy platí pro Prahu. Test po
+          termínu můžete dokončit, dokud je verze otevřená.
+        </p>
+      </section>
+      <section>
+        <h3>Co je blokr</h3>
+        <p>
+          Chyba, kvůli které se verze nemá nasadit. Označí ji tester u
+          neúspěšného výsledku, administrátor může označení změnit.
+        </p>
+      </section>
+      <section>
+        <h3>Jak funguje dvojí kontrola</h3>
+        <p>
+          Hlavní tester a zástup zapisují výsledek nezávisle. Dokud ho nezapíšou
+          oba, nevidí ho nikdo. Když se výsledky liší, pověřený tester najde ve
+          své frontě úkol k rozhodnutí.
+        </p>
+      </section>
+      <section>
+        <h3>Co obsahuje report</h3>
+        <p>
+          PDF s výsledky hlavní verze a všech jejích přírůstkových verzí. Filtry
+          v přehledu na něj nemají vliv. Stáhnout ho může administrátor a
+          dohled.
+        </p>
+      </section>
+      <section>
+        <h3>Co dělá chameleon</h3>
+        <p>
+          Sedí tam, kam testování došlo, a mění barvu. Červený znamená blokr,
+          oranžový testy po termínu, petrolejový probíhající testování a zelený
+          hotové testy bez blokrů.
+        </p>
+      </section>
     </div>
   )
 }
@@ -1232,95 +1334,140 @@ function UserForm({ item: u }) {
       onSubmit={(e) => {
         e.preventDefault()
         const d = fields(e)
-        send('users', {
-          ...d,
-          id: u?.id,
-          roles,
-          editable: !!d.editable,
-          active: !!d.active,
-        })
+        send(
+          'users',
+          {
+            ...d,
+            id: u?.id,
+            roles,
+            editable: !!d.editable,
+            active: !!d.active,
+          },
+          u ? 'Změny uloženy' : 'Uživatel vytvořen',
+        )
       }}
     >
       <Input label="Jméno a příjmení" name="name" defaultValue={u?.name} />
       <Input
         label="Přihlašovací jméno"
+        hint="Písmena bez diakritiky, čísla a znaky . _ @ -"
         name="login"
         maxLength={64}
         defaultValue={u?.login}
         autoComplete="off"
+        autoCapitalize="none"
       />
-      <PasswordInput optional={!!u} />
-      <strong>Role</strong>
-      <div className="row flex">
-        {Object.entries(role).map(([k, v]) => (
+      {u ? (
+        <PasswordInput
+          label="Nové heslo"
+          hint="Nejméně 12 znaků. Když pole nevyplníte, heslo zůstane stejné."
+          required={false}
+        />
+      ) : (
+        <PasswordInput label="Heslo" hint="Nejméně 12 znaků." />
+      )}
+      <fieldset>
+        <legend>Role</legend>
+        {Object.entries(roleLabel).map(([k, v]) => (
           <Choice
             key={k}
             checked={roles.includes(k)}
             onChange={() => pick(toggle(roles, k))}
           >
             {v}
+            <small>
+              {
+                {
+                  admin: 'spravuje verze, skupiny, scénáře a účty',
+                  tester: 'provádí testy',
+                  viewer: 'sleduje průběh a stahuje report',
+                }[k]
+              }
+            </small>
           </Choice>
         ))}
-      </div>
-      <Choice name="editable" defaultChecked={u?.editable}>
-        Smí měnit potvrzené výsledky
-      </Choice>
-      <Choice name="active" defaultChecked={u?.active ?? true}>
-        Aktivní účet
-      </Choice>
-      <Submit />
+      </fieldset>
+      <fieldset>
+        <legend>Účet</legend>
+        <Choice name="editable" defaultChecked={u?.editable}>
+          Smí měnit zapsané výsledky
+        </Choice>
+        <Choice name="active" defaultChecked={u?.active ?? true}>
+          Účet je aktivní
+          <small>neaktivní účet se nepřihlásí</small>
+        </Choice>
+      </fieldset>
+      <Submit label={u ? 'Uložit změny' : 'Vytvořit uživatele'} />
     </form>
   )
 }
 function GroupForm({ item: g }) {
-  const { users, send } = useApp()
+  const { users, send, navigate } = useApp()
   const testers = users.filter((u) => u.roles.includes('tester') && u.active)
   const [lead, choose] = useState(g?.lead || testers[0]?.id),
     [backups, pick] = useState(g?.backups || [])
+  if (testers.length < 2)
+    return (
+      <Empty
+        title="Chybí testeři"
+        action={
+          <button className="primary" onClick={() => navigate('users')}>
+            Přejít na uživatele
+          </button>
+        }
+      >
+        Skupina potřebuje hlavního testera a zástup. Vytvořte alespoň dva
+        aktivní účty s rolí Tester.
+      </Empty>
+    )
   return (
     <form
       className="form"
       onSubmit={(e) => {
         e.preventDefault()
-        send('groups', { ...fields(e), id: g?.id, lead, backups })
+        send(
+          'groups',
+          { ...fields(e), id: g?.id, lead, backups },
+          g ? 'Obsazení uloženo' : 'Skupina vytvořena',
+        )
       }}
     >
-      {g ? <h3>{g.name}</h3> : <Input label="Název skupiny" name="name" />}
-      {testers.length < 2 ? (
-        <p>Nejdříve vytvořte alespoň dva aktivní účty s rolí tester.</p>
-      ) : (
-        <>
-          <label>
-            Hlavní tester
-            <select
-              value={lead}
-              onChange={(e) => {
-                choose(+e.target.value)
-                pick(backups.filter((i) => i !== +e.target.value))
-              }}
-            >
-              {testers.map((u) => (
-                <option value={u.id} key={u.id}>
-                  {u.name}
-                </option>
-              ))}
-            </select>
-          </label>
-          <strong>Zástupy</strong>
-          {testers
-            .filter((u) => u.id !== lead)
-            .map((u) => (
-              <Choice
-                key={u.id}
-                checked={backups.includes(u.id)}
-                onChange={() => pick(toggle(backups, u.id))}
-              >
-                {u.name}
-              </Choice>
-            ))}
-          <Submit />
-        </>
+      {!g && (
+        <Input
+          label="Název skupiny"
+          name="name"
+          placeholder="Například Ambulance"
+        />
       )}
+      <SelectField
+        label="Hlavní tester"
+        value={lead}
+        onChange={(e) => {
+          choose(+e.target.value)
+          pick(backups.filter((i) => i !== +e.target.value))
+        }}
+      >
+        {testers.map((u) => (
+          <option value={u.id} key={u.id}>
+            {u.name}
+          </option>
+        ))}
+      </SelectField>
+      <fieldset>
+        <legend>Zástupy (vyberte alespoň jeden)</legend>
+        {testers
+          .filter((u) => u.id !== lead)
+          .map((u) => (
+            <Choice
+              key={u.id}
+              checked={backups.includes(u.id)}
+              onChange={() => pick(toggle(backups, u.id))}
+            >
+              {u.name}
+            </Choice>
+          ))}
+      </fieldset>
+      <Submit label={g ? 'Uložit obsazení' : 'Vytvořit skupinu'} />
     </form>
   )
 }
@@ -1328,12 +1475,12 @@ function Instructions({ t }) {
   return (
     <div className="instructions">
       {[
-        ['Popis', t.description],
+        ['Co se ověřuje', t.description],
         ['Kroky', t.steps],
         ['Očekávaný výsledek', t.expected],
       ].map(([k, v]) => (
         <div key={k}>
-          <strong>{k}</strong>
+          <h3>{k}</h3>
           <p>{v}</p>
         </div>
       ))}
@@ -1341,15 +1488,26 @@ function Instructions({ t }) {
   )
 }
 function Scenario({ item, gid }) {
-  const { groups, send } = useApp()
-  if (item)
+  const { groups, send, admin, navigate } = useApp()
+  if (item) return <Instructions t={item} />
+  if (!groups.length)
     return (
-      <>
-        <h3>{item.name}</h3>
-        <Instructions t={item} />
-      </>
+      <Empty
+        title="Chybí skupina"
+        action={
+          admin && (
+            <button className="primary" onClick={() => navigate('groups')}>
+              Přejít na skupiny
+            </button>
+          )
+        }
+      >
+        {admin
+          ? 'Každý scénář patří do skupiny. Nejdřív nějakou vytvořte.'
+          : 'Scénáře můžete přidávat jen do skupin, ve kterých testujete. O zařazení požádejte administrátora.'}
+      </Empty>
     )
-  return groups.length ? (
+  return (
     <form
       className="form"
       onSubmit={(e) => {
@@ -1358,24 +1516,38 @@ function Scenario({ item, gid }) {
         send('scenarios', { ...d, gid: +d.gid }, 'Scénář přidán')
       }}
     >
-      <label>
-        Skupina
-        <select name="gid" defaultValue={gid || groups[0].id}>
-          {groups.map((g) => (
-            <option value={g.id} key={g.id}>
-              {g.name}
-            </option>
-          ))}
-        </select>
-      </label>
+      <SelectField
+        label="Skupina"
+        name="gid"
+        defaultValue={gid || groups[0].id}
+      >
+        {groups.map((g) => (
+          <option value={g.id} key={g.id}>
+            {g.name}
+          </option>
+        ))}
+      </SelectField>
       <Input label="Název scénáře" name="name" />
-      <Input area label="Popis" name="description" />
-      <Input area label="Kroky" name="steps" maxLength={8000} />
-      <Input area label="Očekávaný výsledek" name="expected" />
+      <Input area label="Co se ověřuje" name="description" />
+      <Input
+        area
+        label="Kroky"
+        hint="Každý krok na samostatný řádek."
+        name="steps"
+        maxLength={8000}
+      />
+      <Input
+        area
+        label="Očekávaný výsledek"
+        hint="Podle čeho tester pozná, že test uspěl."
+        name="expected"
+      />
+      <Note icon={Clock3}>
+        Scénář se hned přidá do otevřených hlavních verzí a do oprav, které
+        zahrnují tuto skupinu.
+      </Note>
       <Submit label="Přidat scénář" />
     </form>
-  ) : (
-    <p>Pro přidání scénáře potřebujete skupinu.</p>
   )
 }
 function VersionForm() {
@@ -1399,148 +1571,151 @@ function VersionForm() {
       className="form"
       onSubmit={(e) => {
         e.preventDefault()
+        const { number } = fields(e)
         send(
           'versions',
-          { number: fields(e).number, parent: parent || null, cases },
-          'Verze založena',
+          { number, parent: parent || null, cases },
+          `Verze ${number} založena`,
         )
       }}
     >
       <div className="split">
         <Input
           label="Číslo verze"
+          hint="Tři číslice, například 678."
           name="number"
-          placeholder="např. 678"
           pattern="[0-9]{3}"
+          title="Zadejte tři číslice."
           inputMode="numeric"
           maxLength={3}
+          autoComplete="off"
         />
-        <label>
-          Typ verze
-          <select
-            value={parent ? 'patch' : 'main'}
-            onChange={(e) => change(e.target.value === 'main' ? 0 : current)}
-          >
-            <option value="main">Hlavní</option>
-            <option value="patch" disabled={!current}>
-              Přírůstková
-            </option>
-          </select>
-        </label>
+        <SelectField
+          label="Typ verze"
+          value={parent ? 'patch' : 'main'}
+          onChange={(e) => change(e.target.value === 'main' ? 0 : current)}
+        >
+          <option value="main">Hlavní</option>
+          <option value="patch" disabled={!current}>
+            Přírůstková (oprava)
+          </option>
+        </SelectField>
       </div>
       {parent ? (
         <>
-          <label>
-            Hlavní verze
-            <select value={parent} onChange={(e) => change(+e.target.value)}>
-              {mains.map((v) => (
-                <option key={v.id} value={v.id}>
-                  {v.number}
-                </option>
-              ))}
-            </select>
-          </label>
-          <strong>
-            Rozsah testování · {cases.length} z {scenarios.length}
-          </strong>
-          <p>Předvybrány jsou blokry hlavní verze. Výběr můžete upravit.</p>
-          <div className="picker">
-            {groups.map((g) => {
-              const items = scenarios.filter((s) => s.gid === g.id),
-                ids = items.map((s) => s.id),
-                n = ids.filter((i) => cases.includes(i)).length
-              if (!ids.length) return null
-              return (
-                <details key={g.id}>
-                  <summary>
-                    {g.name} · {n}/{ids.length}
-                  </summary>
-                  <Choice
-                    checked={n === ids.length}
-                    onChange={() =>
-                      pick(
-                        n === ids.length
-                          ? cases.filter((i) => !ids.includes(i))
-                          : [...new Set([...cases, ...ids])],
-                      )
-                    }
-                  >
-                    Celá skupina
-                  </Choice>
-                  {items.map((s) => (
+          <SelectField
+            label="Opravuje hlavní verzi"
+            value={parent}
+            onChange={(e) => change(+e.target.value)}
+          >
+            {mains.map((v) => (
+              <option key={v.id} value={v.id}>
+                {v.number}
+              </option>
+            ))}
+          </SelectField>
+          <fieldset>
+            <legend>
+              Vybráno {cases.length} z {scenarios.length} scénářů
+            </legend>
+            <p>Předvybrané jsou blokry hlavní verze. Výběr můžete změnit.</p>
+            <div className="picker">
+              {groups.map((g) => {
+                const items = scenarios.filter((s) => s.gid === g.id),
+                  ids = items.map((s) => s.id),
+                  n = ids.filter((i) => cases.includes(i)).length
+                if (!ids.length) return null
+                return (
+                  <details key={g.id}>
+                    <summary>
+                      {g.name}
+                      <span>
+                        {n} z {ids.length}
+                      </span>
+                    </summary>
                     <Choice
-                      key={s.id}
-                      checked={cases.includes(s.id)}
-                      onChange={() => pick(toggle(cases, s.id))}
+                      checked={n === ids.length}
+                      onChange={() =>
+                        pick(
+                          n === ids.length
+                            ? cases.filter((i) => !ids.includes(i))
+                            : [...new Set([...cases, ...ids])],
+                        )
+                      }
                     >
-                      {s.name}
+                      <b>Celá skupina</b>
                     </Choice>
-                  ))}
-                </details>
-              )
-            })}
-          </div>
+                    {items.map((s) => (
+                      <Choice
+                        key={s.id}
+                        checked={cases.includes(s.id)}
+                        onChange={() => pick(toggle(cases, s.id))}
+                      >
+                        {s.name}
+                      </Choice>
+                    ))}
+                  </details>
+                )
+              })}
+            </div>
+          </fieldset>
         </>
       ) : (
         <p>
-          Hlavní verze bude obsahovat všechny aktivní scénáře (
-          {scenarios.length}).
+          Hlavní verze zahrne všechny aktivní scénáře. Teď jich je{' '}
+          {scenarios.length}.
         </p>
       )}
-      <div className="hint">
-        <Clock3 />
-        Termín testování je 48 hodin od založení.
-      </div>
+      <Note icon={Clock3}>Po založení začne běžet 48 hodin na otestování.</Note>
       <Submit label="Založit verzi" />
     </form>
   )
 }
 function Release({ id }) {
-  const { versions, tasks, admin, open, report } = useApp()
+  const { versions, tasks, admin, open, report, time } = useApp()
   const v = versions.find((v) => v.id === id),
     ts = tasks.filter((t) => t.vid === id)
   const [gid, select] = useState(0),
     [q, set] = useState('')
   const editable = admin && v.status === 'open'
+  const shown = ts.filter((t) => (!gid || gid === t.gid) && match(t.name, q))
   return (
     <div className="form">
-      <div className="spread">
-        <h2>
-          {v.parent ? 'Přírůstková' : 'Hlavní'} verze {v.number}
-        </h2>
-        <Status state={v.status} />
-      </div>
-      <p>
-        {v.parent
-          ? 'Hlavní verze ' +
-            versions.find((x) => x.id === v.parent)?.number +
-            ' · '
-          : ''}
-        Založeno {format(v.created)}
-        <br />
-        Termín testování {due(v)}
-      </p>
-      {v.approver && (
-        <div className="hint">
-          <LockKeyhole />
-          Schválil/a {v.approver} dne {day(v.approved)}
+      <Facts
+        items={[
+          ['Stav', <VersionStatus state={v.status} />],
+          ['Opravuje verzi', versions.find((x) => x.id === v.parent)?.number],
+          ['Založena', stamp(v.created)],
+          [
+            'Termín testování',
+            stamp(deadline(v.created)) +
+              (v.status === 'open' && count(ts, 'pending')
+                ? `, ${remaining(v.created, time)}`
+                : ''),
+          ],
+          [
+            'Schválení nasazení',
+            v.approver && `${v.approver}, ${day(v.approved)}`,
+          ],
+        ]}
+      />
+      {(report || editable) && (
+        <div className="row flex">
+          {report && <Report vid={v.parent || id} />}
+          {editable && (
+            <button onClick={() => open('close', { id })}>
+              <LockKeyhole aria-hidden="true" />
+              Uzavřít verzi
+            </button>
+          )}
         </div>
       )}
-      <div className="row flex">
-        {report && <Export vid={v.parent || id} />}
-        {editable && (
-          <button onClick={() => open('close', { id })}>
-            <LockKeyhole />
-            Uzavřít verzi
-          </button>
-        )}
-      </div>
-      <div className="row flex">
+      <div className="toolbar">
         <SearchBox value={q} set={set} />
-        <select
-          className="grow"
+        <Select
           value={gid}
           onChange={(e) => select(+e.target.value)}
+          aria-label="Skupina"
         >
           <option value={0}>Všechny skupiny</option>
           {grouped(ts).map(([t]) => (
@@ -1548,24 +1723,36 @@ function Release({ id }) {
               {t.group_name}
             </option>
           ))}
-        </select>
+        </Select>
       </div>
       {editable && gid > 0 && (
-        <button onClick={() => open('dual', { vid: id, gid })}>
-          <EyeOff />
-          Dvojí kontrola pro celou skupinu
-        </button>
+        <div>
+          <button onClick={() => open('dual', { vid: id, gid })}>
+            <EyeOff aria-hidden="true" />
+            Zapnout dvojí kontrolu pro skupinu
+          </button>
+        </div>
       )}
-      <Tasks
-        ts={ts.filter((t) => (!gid || gid === t.gid) && match(t.name, q))}
-      />
+      {shown.length ? (
+        <Tasks ts={shown} />
+      ) : (
+        <NotFound
+          q={q}
+          reset={() => {
+            set('')
+            select(0)
+          }}
+        />
+      )}
     </div>
   )
 }
 function CloseForm({ id }) {
-  const { send, versions, tasks } = useApp(),
+  const { send, tasks } = useApp(),
     [status, choose] = useState('deployed')
-  const ts = tasks.filter((t) => t.vid === id)
+  const ts = tasks.filter((t) => t.vid === id),
+    n = blocks(ts),
+    left = count(ts, 'pending')
   return (
     <form
       className="form"
@@ -1574,143 +1761,182 @@ function CloseForm({ id }) {
         send('close', { ...fields(e), id, status }, 'Verze uzavřena')
       }}
     >
-      <h3>Verze {versions.find((v) => v.id === id).number}</h3>
-      <div className="hint warn">
-        <TriangleAlert />
-        Uzavření je nevratné. Blokry – {blocks(ts)}, neprovedené testy –{' '}
-        {count(ts, 'pending')}.
-      </div>
-      <label>
-        Konečný stav
-        <select value={status} onChange={(e) => choose(e.target.value)}>
-          {Object.entries(states)
-            .slice(1)
-            .map(([k, v]) => (
-              <option key={k} value={k}>
-                {v}
-              </option>
-            ))}
-        </select>
-      </label>
+      <Note icon={TriangleAlert} tone="warn">
+        {(n > 0 || left > 0) && (
+          <b>
+            Verze má{' '}
+            {[
+              n && blockers(n),
+              left &&
+                plural(
+                  left,
+                  'neprovedený test',
+                  'neprovedené testy',
+                  'neprovedených testů',
+                ),
+            ]
+              .filter(Boolean)
+              .join(' a ')}
+            .{' '}
+          </b>
+        )}
+        Uzavřením se všechny výsledky uzamknou. Verzi už nepůjde znovu otevřít.
+      </Note>
+      <SelectField
+        label="Konečný stav"
+        value={status}
+        onChange={(e) => choose(e.target.value)}
+      >
+        {Object.entries(versionLabel)
+          .slice(1)
+          .map(([k, v]) => (
+            <option key={k} value={k}>
+              {v}
+            </option>
+          ))}
+      </SelectField>
       {status === 'deployed' && (
-        <>
-          <Input name="approver" label="Jméno schvalovatele" />
+        <div className="split">
+          <Input name="approver" label="Kdo nasazení schválil" />
           <Input type="date" name="approved" label="Datum schválení" />
-        </>
+        </div>
       )}
-      <Submit label="Uzavřít a uzamknout" />
+      <Submit
+        label="Uzavřít verzi"
+        cancel="Ponechat otevřenou"
+        danger={n > 0 || left > 0}
+      />
     </form>
   )
 }
 function TestList({ ids }) {
   const { tasks } = useApp(),
     [q, set] = useState('')
+  const ts = tasks.filter(
+    (t) => ids.includes(t.id) && match(t.name + ' ' + t.number, q),
+  )
   return (
-    <>
-      <div className="mb">
-        <SearchBox value={q} set={set} />
-      </div>
-      <Tasks
-        ts={tasks.filter(
-          (t) => ids.includes(t.id) && match(t.name + ' ' + t.number, q),
-        )}
-      />
-    </>
+    <div className="form">
+      <SearchBox value={q} set={set} label="Hledat scénář nebo číslo verze" />
+      {ts.length ? <Tasks ts={ts} /> : <NotFound q={q} reset={() => set('')} />}
+    </div>
   )
 }
-function Confirm({ type, item, kind, id, gid, vid, slot }) {
+function Confirm({ type, item, kind, id, gid, vid, slot, on }) {
   const { send, tasks } = useApp()
   const t = tasks.find((t) => t.id === id)
-  const [msg, data, label] =
-    type === 'archive'
-      ? [
-          'Záznam „' +
-            item.name +
-            '“' +
-            (kind === 'group' ? ' i jeho scénáře' : '') +
-            ' zmizí z nabídky. Existující verze si ponechají své testy.',
-          { type: kind, id: item.id },
-          'Archivovat',
-        ]
-      : type === 'dual'
-        ? [
-            'Každý vybraný test bude vyžadovat potvrzení dvou různých osob. Dosavadní výsledek zůstane do druhého potvrzení skrytý.',
-            gid ? { gid, vid } : taskID(t),
-            'Aktivovat',
-          ]
-        : [
-            t.results.find((r) => r.slot === slot).blocker
-              ? 'Označit chybu za neblokující?'
-              : 'Označit chybu jako blokr nasazení?',
-            { ...taskID(t), slot },
-            'Potvrdit',
-          ]
+  const view = {
+    archive: () => ({
+      text:
+        kind === 'group'
+          ? `Skupina „${item.name}“ i její scénáře se přestanou nabízet pro nové verze. Založené verze si své testy a výsledky ponechají.`
+          : `Scénář „${item.name}“ se přestane nabízet pro nové verze. Založené verze si své testy a výsledky ponechají.`,
+      data: { type: kind, id: item.id },
+      label: kind === 'group' ? 'Archivovat skupinu' : 'Archivovat scénář',
+      cancel: kind === 'group' ? 'Ponechat skupinu' : 'Ponechat scénář',
+      done: kind === 'group' ? 'Skupina archivována' : 'Scénář archivován',
+    }),
+    dual: () => ({
+      text:
+        (gid ? 'Každý test skupiny' : 'Test') +
+        ' budou muset nezávisle potvrdit dva lidé. Už zapsaný výsledek se skryje, dokud nepřibude druhý. Pro tuto verzi už nepůjde dvojí kontrolu vypnout.',
+      data: gid ? { gid, vid } : taskID(t),
+      label: 'Zapnout dvojí kontrolu',
+      done: 'Dvojí kontrola zapnuta',
+    }),
+    blocker: () => ({
+      text: on
+        ? 'Test zůstane neúspěšný, ale přestane se počítat mezi blokry nasazení.'
+        : 'Test se začne počítat mezi blokry nasazení.',
+      data: { ...taskID(t), slot },
+      label: on ? 'Zrušit označení' : 'Označit jako blokr',
+      cancel: on ? 'Ponechat blokr' : 'Zpět',
+      done: on ? 'Označení zrušeno' : 'Označeno jako blokr',
+    }),
+  }[type]()
   return (
     <form
       className="form"
       onSubmit={(e) => {
         e.preventDefault()
-        send(type, data)
+        send(type, view.data, view.done)
       }}
     >
-      <p>{msg}</p>
-      <Submit label={label} />
+      <p>{view.text}</p>
+      <Submit label={view.label} cancel={view.cancel} />
     </form>
   )
 }
 function Test({ id }) {
-  const { tasks, admin, name, me, open, send } = useApp()
+  const { tasks, admin, name, me, open, send, time } = useApp()
   const t = tasks.find((t) => t.id === id)
-  if (!t) return <Empty>Test není dostupný.</Empty>
-  const live = t.state === 'open'
+  if (!t)
+    return (
+      <Empty title="Test není dostupný">
+        Verze se mohla mezitím uzavřít nebo už test nepatří do vaší skupiny.
+      </Empty>
+    )
+  const live = t.state === 'open',
+    free = t.results.length < (t.dual ? 2 : 1)
   return (
     <div className="form">
-      <div className="spread">
-        <span className="muted">
-          Verze {t.number} · {t.group_name}
-        </span>
-        <Outcome t={t} />
-      </div>
-      <h2>{t.name}</h2>
+      <Facts
+        items={[
+          ['Stav', <Outcome t={t} />],
+          ['Verze', t.number],
+          ['Skupina', t.group_name],
+          [
+            'Termín',
+            live &&
+              t.outcome === 'pending' &&
+              `${stamp(deadline(t.started))}, ${remaining(t.started, time)}`,
+          ],
+          [
+            'Hlavní tester',
+            name(t.delegate1 || t.lead) + (t.delegate1 ? ' (delegováno)' : ''),
+          ],
+          [
+            'Zástup',
+            t.delegate2
+              ? name(t.delegate2) + ' (delegováno)'
+              : t.backups.map(name).join(', '),
+          ],
+        ]}
+      />
       <Instructions t={t} />
       {!!t.dual && (
-        <div className="hint">
-          <EyeOff />
-          Dvojí kontrola · {t.results.length}/2{' '}
-          {t.blind && ' · Do obou potvrzení jsou výsledky skryté.'}
-        </div>
+        <Note icon={EyeOff}>
+          Dvojí kontrola, potvrzeno {t.results.length} ze 2.
+          {t.blind && ' Výsledek se ukáže, až ho zapíšou oba testeři.'}
+        </Note>
       )}
-      <p>
-        Hlavní tester – {name(t.delegate1 || t.lead)}
-        {t.delegate1 ? ' (delegován)' : ''}
-        <br />
-        Zástup –{' '}
-        {t.delegate2
-          ? name(t.delegate2) + ' (delegován)'
-          : t.backups.map(name).join(', ')}
-      </p>
       {t.results.map((r) => (
         <div key={r.slot} className="result">
-          <p>
-            {r.name} · {format(r.time)}
-          </p>
+          <div className="result-head">
+            <b>{r.name}</b>
+            <span className="quiet">{stamp(r.time)}</span>
+          </div>
           {!r.hidden && (
             <>
               <Details r={r} />
-              {live && (
+              {live && (me.editable || (admin && r.outcome === 'fail')) && (
                 <div className="row flex">
                   {me.editable && (
                     <button onClick={() => open('edit', { id, slot: r.slot })}>
-                      <Pencil />
+                      <Pencil aria-hidden="true" />
                       Upravit výsledek
                     </button>
                   )}
                   {admin && r.outcome === 'fail' && (
                     <button
-                      onClick={() => open('blocker', { id, slot: r.slot })}
+                      onClick={() =>
+                        open('blocker', { id, slot: r.slot, on: r.blocker })
+                      }
                     >
-                      <ShieldAlert />
-                      {r.blocker ? 'Zrušit blokr' : 'Označit jako blokr'}
+                      <ShieldAlert aria-hidden="true" />
+                      {r.blocker
+                        ? 'Zrušit označení blokru'
+                        : 'Označit jako blokr'}
                     </button>
                   )}
                 </div>
@@ -1720,77 +1946,78 @@ function Test({ id }) {
         </div>
       ))}
       {t.conflict && (
-        <div className="result">
-          <h3>Rozpor dvojí kontroly</h3>
+        <div className="result conflict">
+          <h3>Výsledky testerů se liší</h3>
           {t.decision ? (
             <>
-              <p>
-                Rozhodl/a {t.decision.name} · {format(t.decision.time)}
-              </p>
+              <div className="result-head">
+                <b>Rozhodnutí: {t.decision.name}</b>
+                <span className="quiet">{stamp(t.decision.time)}</span>
+              </div>
               <Details r={t.decision} />
             </>
+          ) : t.can_resolve ? (
+            <form
+              className="form"
+              onSubmit={(e) => {
+                e.preventDefault()
+                send(
+                  'resolve',
+                  {
+                    ...taskID(t),
+                    note: fields(e).note,
+                    slot: +e.nativeEvent.submitter.value,
+                  },
+                  'Rozhodnutí uloženo',
+                )
+              }}
+            >
+              <p>Který výsledek platí, rozhodujete vy.</p>
+              <Input
+                area
+                name="note"
+                label="Odůvodnění (nepovinné)"
+                required={false}
+              />
+              <div className="row flex">
+                {t.results.map((r) => (
+                  <button value={r.slot} key={r.slot}>
+                    <Mark k={r.outcome} />
+                    Platí výsledek: {r.name},{' '}
+                    {outcomeLabel[r.outcome].toLowerCase()}
+                    {r.blocker ? ', blokr' : ''}
+                  </button>
+                ))}
+              </div>
+            </form>
           ) : (
-            <>
-              <p>Rozhoduje {name(t.resolve_by)}</p>
-              {t.can_resolve && (
-                <form
-                  className="form"
-                  onSubmit={(e) => {
-                    e.preventDefault()
-                    send(
-                      'resolve',
-                      {
-                        ...taskID(t),
-                        note: fields(e).note,
-                        slot: +e.nativeEvent.submitter.value,
-                      },
-                      'Rozhodnutí uloženo',
-                    )
-                  }}
-                >
-                  <Input
-                    area
-                    name="note"
-                    label="Odůvodnění (nepovinné)"
-                    required={false}
-                  />
-                  {t.results.map((r) => (
-                    <button value={r.slot} key={r.slot}>
-                      Přijmout výsledek – {r.name} · {singular[r.outcome]}
-                      {r.blocker ? ' (blokr)' : ''}
-                    </button>
-                  ))}
-                </form>
-              )}
-            </>
+            <p>O platném výsledku rozhodne {name(t.resolve_by)}.</p>
+          )}
+        </div>
+      )}
+      {(!t.blind || (live && admin)) && (
+        <div className="row flex">
+          {!t.blind && (
+            <button onClick={() => open('history', { id })}>
+              <History aria-hidden="true" />
+              Historie
+            </button>
+          )}
+          {live && admin && !t.dual && (
+            <button onClick={() => open('dual', { id })}>
+              <EyeOff aria-hidden="true" />
+              Zapnout dvojí kontrolu
+            </button>
+          )}
+          {live && admin && free && (
+            <button onClick={() => open('assignment', { id })}>
+              <UserRoundCheck aria-hidden="true" />
+              Delegovat test
+            </button>
           )}
         </div>
       )}
       {t.slot && <ResultForm t={t} slot={t.slot} />}
-      <div className="row flex">
-        {!t.blind && (
-          <button onClick={() => open('history', { id })}>
-            <History />
-            Historie
-          </button>
-        )}
-        {live && admin && (
-          <>
-            {!t.dual && (
-              <button onClick={() => open('dual', { id })}>
-                <EyeOff />
-                Dvojí kontrola
-              </button>
-            )}
-            {t.results.length < (t.dual ? 2 : 1) && (
-              <button onClick={() => open('assignment', { id })}>
-                <UserRoundCheck />
-                Delegovat
-              </button>
-            )}
-          </>
-        )}
-      </div>
     </div>
   )
 }
@@ -1800,12 +2027,17 @@ function Details({ r }) {
   if (!r.outcome) return null
   return (
     <div className="details">
-      <div className="row">
+      <div className="row flex">
         <Outcome t={r} />
-        {r.blocker && <b className="red">Blokr</b>}
+        {r.blocker && (
+          <b className="bad with-icon">
+            <ShieldAlert aria-hidden="true" />
+            Blokr
+          </b>
+        )}
         {r.hd && (
           <a href={r.hd} rel="noreferrer" target="_blank">
-            Helpdesk <ExternalLink />
+            Požadavek v helpdesku <ExternalLink aria-label="(nové okno)" />
           </a>
         )}
       </div>
@@ -1817,7 +2049,7 @@ function Details({ r }) {
           target="_blank"
           rel="noreferrer"
         >
-          <Paperclip />
+          <Paperclip aria-hidden="true" />
           {f.name}
         </a>
       ))}
@@ -1836,46 +2068,56 @@ function Assignment({ id }) {
       className="form"
       onSubmit={(e) => {
         e.preventDefault()
+        const uid = +fields(e).uid || null
         send(
           'delegate',
-          { ...taskID(t), slot, uid: +fields(e).uid || null },
-          'Přiřazení uloženo',
+          { ...taskID(t), slot, uid },
+          uid ? 'Test delegován' : 'Delegování zrušeno',
         )
       }}
     >
       {!!t.dual && (
-        <label>
-          Role
-          <select value={slot} onChange={(e) => pick(+e.target.value)}>
-            {slots.map((x) => (
-              <option key={x} value={x}>
-                {x === 1 ? 'Hlavní tester' : 'Zástup'}
-              </option>
-            ))}
-          </select>
-        </label>
+        <SelectField
+          label="Koho nahradit"
+          value={slot}
+          onChange={(e) => pick(+e.target.value)}
+        >
+          {slots.map((x) => (
+            <option key={x} value={x}>
+              {x === 1 ? 'Hlavního testera' : 'Zástup'}
+            </option>
+          ))}
+        </SelectField>
       )}
-      <label>
-        Delegovaný uživatel
-        <select name="uid" key={slot} defaultValue={t['delegate' + slot] || 0}>
-          <option value={0}>Výchozí obsazení</option>
-          {users
-            .filter((u) => u.active && !t.results.some((r) => r.uid === u.id))
-            .map((u) => (
-              <option value={u.id} key={u.id}>
-                {u.name}
-              </option>
-            ))}
-        </select>
-      </label>
-      <Submit />
+      <SelectField
+        label="Kdo test provede"
+        hint="Delegování platí jen pro tento test v této verzi."
+        name="uid"
+        key={slot}
+        defaultValue={t['delegate' + slot] || 0}
+      >
+        <option value={0}>Podle obsazení skupiny</option>
+        {users
+          .filter((u) => u.active && !t.results.some((r) => r.uid === u.id))
+          .map((u) => (
+            <option value={u.id} key={u.id}>
+              {u.name}
+            </option>
+          ))}
+      </SelectField>
+      <Submit label="Uložit delegování" />
     </form>
   )
 }
 function EditResult({ id, slot }) {
   const { tasks } = useApp(),
     t = tasks.find((t) => t.id === id)
-  if (!t || t.blind) return <Empty>Výsledek není k dispozici.</Empty>
+  if (!t || t.blind)
+    return (
+      <Empty title="Výsledek teď nejde upravit">
+        U testu mezitím někdo zapnul dvojí kontrolu a výsledek je skrytý.
+      </Empty>
+    )
   return (
     <ResultForm slot={slot} t={t} r={t.results.find((r) => r.slot === slot)} />
   )
@@ -1907,40 +2149,39 @@ function ResultForm({ t, slot, r }) {
       }),
     )
     for (const f of form.getAll('images')) if (f.size) data.append('images', f)
-    send('result', data, r ? 'Výsledek změněn' : 'Test potvrzen')
+    send('result', data, r ? 'Výsledek změněn' : 'Výsledek zapsán')
   }
   return (
-    <form className="form testForm" onSubmit={save}>
-      <strong>{r ? 'Nový výsledek' : 'Potvrdit výsledek'}</strong>
+    <form className="form result-form" onSubmit={save}>
       <Input
         area
-        label="Poznámka (nepovinné)"
+        label="Poznámka (nepovinná)"
         maxLength={5000}
         name="note"
         required={false}
         defaultValue={r?.note}
       />
-      {r?.files.map((f) => (
-        <Choice
-          key={f.id}
-          checked={keep.includes(f.id)}
-          onChange={() => pick(toggle(keep, f.id))}
-        >
-          Ponechat {f.name}
-        </Choice>
-      ))}
-      <label>
-        Snímky obrazovky (nejvýše 5 snímků po 5 MB)
-        <input
-          type="file"
-          name="images"
-          accept="image/png,image/jpeg,image/webp"
-          multiple
-        />
-      </label>
-      <small>
-        Používejte pouze testovací data bez údajů skutečných pacientů.
-      </small>
+      {r?.files.length > 0 && (
+        <fieldset>
+          <legend>Ponechat snímky</legend>
+          {r.files.map((f) => (
+            <Choice
+              key={f.id}
+              checked={keep.includes(f.id)}
+              onChange={() => pick(toggle(keep, f.id))}
+            >
+              {f.name}
+            </Choice>
+          ))}
+        </fieldset>
+      )}
+      <FilePicker
+        label="Přiložit snímky"
+        hint="Nejvýše 5 snímků PNG, JPEG nebo WebP, každý do 5 MB. Bez údajů skutečných pacientů."
+        name="images"
+        accept="image/png,image/jpeg,image/webp"
+        multiple
+      />
       {fail && (
         <>
           <Input
@@ -1949,33 +2190,51 @@ function ResultForm({ t, slot, r }) {
             maxLength={1000}
             defaultValue={r?.hd}
             label="Odkaz na požadavek v helpdesku"
+            hint="Chybu nejdřív nahlaste v helpdesku a sem vložte adresu požadavku."
             placeholder="https://"
+            autoFocus={!r}
           />
           <Choice name="blocker" defaultChecked={r?.blocker}>
-            Chyba blokuje nasazení
+            Chyba je blokr
+            <small>verze se s ní nemá nasadit</small>
           </Choice>
         </>
       )}
-      <div className="row flex">
-        {fail ? (
-          <button type="button" onClick={() => expand(false)}>
-            Jiný výsledek
-          </button>
-        ) : (
-          <button className="success" disabled={busy} value="pass">
-            <CheckCircle2 />
-            Úspěšný
-          </button>
-        )}
-        <button className="danger" disabled={busy} value="fail">
-          <XCircle />
-          {fail ? 'Potvrdit neúspěch' : 'Neúspěšný'}
-        </button>
+      <div className="verdict">
+        <h3>{r ? 'Nový výsledek' : 'Jak test dopadl?'}</h3>
+        <div className="row flex">
+          {fail ? (
+            <>
+              <button className="fail" disabled={busy} value="fail">
+                <X aria-hidden="true" />
+                {r ? 'Uložit jako neúspěšný' : 'Zapsat jako neúspěšný'}
+              </button>
+              <button type="button" onClick={() => expand(false)}>
+                Zvolit jiný výsledek
+              </button>
+            </>
+          ) : (
+            <>
+              <button className="pass" disabled={busy} value="pass">
+                <Check aria-hidden="true" />
+                Úspěšný
+              </button>
+              <button className="fail" disabled={busy} value="fail">
+                <X aria-hidden="true" />
+                Neúspěšný
+              </button>
+              <button disabled={busy} value="unable">
+                <Ban aria-hidden="true" />
+                Nelze otestovat
+              </button>
+            </>
+          )}
+        </div>
         {!fail && (
-          <button disabled={busy} value="unable">
-            <Ban />
-            Nelze otestovat
-          </button>
+          <small>
+            Úspěšný a Nelze otestovat se zapíše hned. U neúspěšného ještě
+            doplníte odkaz na helpdesk.
+          </small>
         )}
       </div>
     </form>
@@ -1987,42 +2246,53 @@ function HistoryView({ id }) {
   useEffect(() => {
     request('history/' + id)
       .then(set)
-      .catch((e) => err(e.message))
+      .catch((e) => {
+        err(e.message)
+        set(false)
+      })
   }, [id])
-  return events?.length ? (
-    <div className="form">
+  if (events === false) return null
+  if (!events) return <p>Načítám historii…</p>
+  if (!events.length)
+    return (
+      <Empty title="Zatím beze změn">
+        Zapíše se sem každý výsledek, jeho úprava i delegování.
+      </Empty>
+    )
+  return (
+    <ol className="history">
       {events.map((h) => (
-        <div className="result" key={h.id}>
-          <strong>{h.action}</strong>
-          <p>
-            {h.name} · {format(h.created)}
-          </p>
+        <li key={h.id}>
+          <div className="result-head">
+            <b>{eventLabel[h.action] || h.action}</b>
+            <span className="quiet">
+              {h.name}, {stamp(h.created)}
+            </span>
+          </div>
           {h.action === 'Delegování' ? (
             <p>
-              {h.old ? name(h.old) : 'Výchozí'} →{' '}
-              {h.new ? name(h.new) : 'Výchozí'}
+              Provede {h.new ? name(h.new) : 'tester podle obsazení skupiny'},
+              předtím {h.old ? name(h.old) : 'tester podle obsazení skupiny'}.
             </p>
           ) : (
             <>
               {h.old && (
-                <>
-                  <small>Původní hodnota</small>
+                <div>
+                  <small>Původně</small>
                   <Details r={h.old} />
-                </>
+                </div>
               )}
               {h.new && (
-                <>
-                  <small>Nová hodnota</small>
+                <div>
+                  {h.old && <small>Nově</small>}
                   <Details r={h.new} />
-                </>
+                </div>
               )}
             </>
           )}
-        </div>
+        </li>
       ))}
-    </div>
-  ) : (
-    <Empty>{events ? 'Zatím bez změn' : 'Načítání…'}</Empty>
+    </ol>
   )
 }
 createRoot(document.getElementById('root')).render(<App />)

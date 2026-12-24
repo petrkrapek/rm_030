@@ -18,7 +18,7 @@ OUTCOME = {
     "pass": "Úspěšný",
     "fail": "Neúspěšný",
     "unable": "Nelze otestovat",
-    "pending": "Neprovedeno",
+    "pending": "Neprovedený",
 }
 STATUS = {
     "open": "Otevřená",
@@ -50,9 +50,9 @@ def render(versions, tasks, history, created):
         author="Release Manager",
     )
     flow = []
-    blue = "#225dd8"
-    ink = "#172844"
-    gray = "#52647a"
+    blue = "#0a5a78"
+    ink = "#12303b"
+    gray = "#48606a"
 
     def add(text, size=9, color=ink, bold=False, next_line=False, markup=False):
         style = ParagraphStyle(
@@ -118,9 +118,9 @@ def render(versions, tasks, history, created):
         )
         if v["approver"]:
             add(
-                "Nasazení schválil/a "
+                "Schválení nasazení: "
                 + v["approver"]
-                + " dne "
+                + ", "
                 + datetime.fromisoformat(v["approved"]).strftime("%d. %m. %Y"),
                 10,
                 ink,
@@ -143,7 +143,7 @@ def render(versions, tasks, history, created):
                 add(t["group_name"], 12, ink, True, True)
             flow.append(
                 HRFlowable(
-                    width="100%", color=HexColor("#dde5ef"), spaceBefore=4, spaceAfter=6
+                    width="100%", color=HexColor("#d2dcdf"), spaceBefore=4, spaceAfter=6
                 )
             )
             add(f"#{t['sid']}   {t['name']}", 10, ink, True, True)
@@ -154,7 +154,7 @@ def render(versions, tasks, history, created):
                 state += " • po termínu"
             if t["dual"]:
                 state += f"   /   Dvojí kontrola {len(t['results'])}/2"
-            add(state, 9, "#bc3646" if t["blocker"] or t["late"] else blue, True)
+            add(state, 9, "#ab2130" if t["blocker"] or t["late"] else blue, True)
             for r in t["results"]:
                 add(
                     f"{r['name']}   •   {stamp(r['time'])}   •   "
@@ -167,7 +167,7 @@ def render(versions, tasks, history, created):
                         add("Poznámka – " + r["note"])
                     if r["hd"]:
                         add(
-                            '<link color="#225dd8" href='
+                            '<link color="#0a5a78" href='
                             + quoteattr(r["hd"])
                             + ">Helpdesk – "
                             + escape(r["hd"])
@@ -183,7 +183,7 @@ def render(versions, tasks, history, created):
                                 r["name"] + " • " + result(r) for r in h["new"]
                             ),
                             9,
-                            "#ad5211",
+                            "#7d5000",
                         )
                     if h["action"] == "Rozhodnutí rozporu":
                         r = h["new"]
