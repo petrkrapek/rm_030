@@ -1,0 +1,71 @@
+/*
+ * Design tokeny Release Manageru.
+ * Pravidlo: barva znamená stav testu nebo verze. Všechno ostatní je
+ * neutrální a jediná interaktivní barva je petrolejová (--accent).
+ * Popis a použití: docs/design-system.md
+ */
+@property --skin {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: #738790;
+}
+:root {
+  /* Základ */
+  --ink: #12303b;
+  --ink-soft: #48606a;
+  --line: #d2dcdf;
+  --line-strong: #738790;
+  --canvas: #eff3f3;
+  --surface: #ffffff;
+  --sunken: #f5f8f8;
+
+  /* Interakce */
+  --accent: #0a5a78;
+  --accent-strong: #07455c;
+  --accent-tint: #dcebf1;
+
+  /* Stavy: plná barva do grafů, -text na text, -tint pod text */
+  --pass: #4a9a34;
+  --pass-text: #2f6d1e;
+  --pass-tint: #e4f1df;
+  --fail: #cc2f3f;
+  --fail-text: #ab2130;
+  --fail-tint: #fbe6e7;
+  --unable: #bf7a00;
+  --unable-text: #7d5000;
+  --unable-tint: #fbefd5;
+  --pending: #738790;
+  --pending-text: #48606a;
+  --pending-tint: #e6ecee;
+
+  /* Písmo */
+  --font: 'Atkinson Hyperlegible Next', Arial, sans-serif;
+  --text-s: 13px;
+  --text-m: 15px;
+  --text-l: 18px;
+  --text-xl: 24px;
+  --text-2xl: 38px;
+  --regular: 400;
+  --medium: 550;
+  --bold: 700;
+
+  /* Rozestupy */
+  --s1: 4px;
+  --s2: 8px;
+  --s3: 12px;
+  --s4: 16px;
+  --s5: 24px;
+  --s6: 32px;
+  --s7: 48px;
+
+  /* Tvar */
+  --radius-s: 4px;
+  --radius-m: 8px;
+  --radius-l: 14px;
+  --control: 40px;
+  --shadow-float: 0 18px 50px rgb(18 48 59 / 0.24);
+
+  /* Pohyb */
+  --quick: 0.15s ease-out;
+  --slow: 0.9s cubic-bezier(0.3, 0, 0.2, 1);
+}

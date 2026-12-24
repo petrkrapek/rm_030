@@ -49,7 +49,7 @@ def rows(query, *args):
 
 def one(query, *args):
     row = run(query, *args).fetchone()
-    require(row is not None, "Záznam nenalezen.", 404)
+    require(row is not None, "Záznam se nenašel. Načtěte aktuální data.", 404)
     return dict(row)
 
 
@@ -93,7 +93,9 @@ class Invalid(Exception):
         self.msg, self.status = msg, status
 
 
-def require(ok, msg="K této akci nemáte oprávnění.", status=403):
+def require(
+    ok, msg="K této akci nemáte oprávnění. Požádejte administrátora.", status=403
+):
     if not ok:
         raise Invalid(msg, status)
 
@@ -110,14 +112,16 @@ def invalid(e):
 @app.errorhandler(sqlite3.IntegrityError)
 def duplicate(e):
     return jsonify(
-        error="Záznam se stejným názvem, číslem nebo přihlašovacím jménem už existuje."
+        error="Stejný název, číslo nebo přihlašovací jméno už existuje. Zvolte jiné."
     ), 409
 
 
 @app.errorhandler(HTTPException)
 def http_error(e):
     return jsonify(
-        error="Příliš velká příloha." if e.code == 413 else "Neplatný požadavek."
+        error="Přílohy jsou příliš velké. Jeden snímek může mít nejvýše 5 MB."
+        if e.code == 413
+        else "Požadavek se nepodařilo zpracovat. Obnovte stránku a zkuste to znovu."
     ), e.code
 
 
@@ -128,7 +132,7 @@ def field(key, limit=150, optional=False):
         and (optional or v.strip())
         and len(v) <= limit
         and not re.search(r"[\x00-\x08\x0b\x0c\x0e-\x1f]", v),
-        "Vyplňte povinná pole a dodržte délku textu.",
+        "Vyplňte všechna povinná pole a zkraťte příliš dlouhé texty.",
     )
     return v.strip()
 
@@ -214,7 +218,9 @@ def auth():
         if u:
             session_for(1)
     if not u:
-        return jsonify(error="Přihlaste se prosím.", demo=app.config["DEMO"]), 401
+        return jsonify(
+            error="Přihlášení vypršelo. Přihlaste se znovu.", demo=app.config["DEMO"]
+        ), 401
     g.user = profile(u)
     g.uid = u["id"]
 
@@ -249,7 +255,7 @@ def login():
     run("DELETE FROM attempts WHERE created<?", now() - 300)
     require(
         run("SELECT count(*) FROM attempts WHERE login=?", name).fetchone()[0] < 10,
-        "Příliš mnoho pokusů. Zkuste to za pět minut.",
+        "Příliš mnoho neúspěšných pokusů. Zkuste to znovu za pět minut.",
         429,
     )
     u = run("SELECT * FROM users WHERE login=? AND active=1", name).fetchone()
@@ -277,7 +283,7 @@ def change_password():
         and check_password_hash(
             one("SELECT password FROM users WHERE id=?", g.uid)["password"], old
         ),
-        "Současné heslo není správné.",
+        "Současné heslo nesouhlasí. Zadejte ho znovu.",
     )
     run("UPDATE users SET password=? WHERE id=?", password(), g.uid)
     run("DELETE FROM sessions WHERE uid=?", g.uid)
@@ -298,7 +304,7 @@ def user():
     login = field("login", 64).lower()
     valid(
         re.fullmatch(r"[a-z0-9._@-]+", login),
-        "Použijte písmena bez diakritiky, čísla nebo znaky . _ @ -",
+        "Přihlašovací jméno může obsahovat jen písmena bez diakritiky, čísla a znaky . _ @ -",
     )
     active = int(d.get("active", True) is True)
     vals = (
@@ -318,7 +324,7 @@ def user():
         integer(uid)
         valid(
             uid != g.uid or ("admin" in roles and active),
-            "Vlastní účet správce musí zůstat aktivní s rolí administrátora.",
+            "Vlastní účet musí zůstat aktivní s rolí Administrátor. Změnit to může jiný administrátor.",
         )
         if "tester" not in roles or not active:
             for grp in groups(True):
@@ -333,7 +339,9 @@ def user():
                     continue
                 valid(
                     uid not in [grp["lead"], *grp["backups"]],
-                    "Nejprve změňte obsazení skupiny " + grp["name"] + ".",
+                    "Uživatel testuje ve skupině "
+                    + grp["name"]
+                    + ". Nejdřív změňte její obsazení.",
                 )
         if not active:
             valid(
@@ -342,7 +350,7 @@ def user():
               WHERE v.status='open' AND ? IN (delegate1,delegate2)""",
                     uid,
                 ).fetchone(),
-                "Nejprve změňte delegování.",
+                "Uživatel má delegovaný test v otevřené verzi. Nejdřív změňte delegování.",
             )
         run(
             "UPDATE users SET name=?,login=?,roles=?,editable=?,active=? WHERE id=?",
@@ -387,7 +395,7 @@ def group():
     backups = ids("backups")
     valid(
         backups and lead not in backups,
-        "Vyberte hlavního testera a alespoň jeden odlišný zástup.",
+        "Vyberte alespoň jeden zástup jiný než hlavní tester.",
     )
     for uid in [lead, *backups]:
         valid(
@@ -457,16 +465,22 @@ def scenario():
 def version():
     require(admin())
     number = field("number", 3)
-    valid(re.fullmatch("[0-9]{3}", number), "Číslo verze musí mít tři číslice.")
+    valid(
+        re.fullmatch("[0-9]{3}", number),
+        "Číslo verze musí mít tři číslice, například 678.",
+    )
     parent = g.data.get("parent")
     live = {s["id"] for s in rows("SELECT id FROM scenarios WHERE archived=0")}
     if parent is not None:
         one("SELECT id FROM versions WHERE id=? AND parent IS NULL", integer(parent))
         cases = set(ids("cases"))
-        valid(cases and cases <= live, "Vyberte platné scénáře pro přírůstkovou verzi.")
+        valid(
+            cases and cases <= live,
+            "Vyberte alespoň jeden scénář. Archivované scénáře použít nejde.",
+        )
     else:
         cases = live
-    valid(cases, "Nejdříve přidejte testovací scénář.")
+    valid(cases, "Verzi nejde založit bez scénářů. Nejdřív nějaký přidejte.")
     vid = run(
         "INSERT INTO versions(number,parent,created) VALUES(?,?,?)",
         number,
@@ -503,7 +517,7 @@ def close_version():
         now(),
         integer(g.data.get("id")),
     )
-    valid(cur.rowcount, "Verze už je uzavřená.")
+    valid(cur.rowcount, "Verzi už někdo uzavřel. Načtěte aktuální data.")
     return {}
 
 
@@ -616,13 +630,15 @@ def public(t):
 
 def task(tid, write=True):
     ts = task_list("t.id=?", integer(tid))
-    require(ts, "Test nenalezen.", 404)
+    require(ts, "Test se nenašel. Načtěte aktuální data.", 404)
     t = ts[0]
     if write:
-        require(t["state"] == "open", "Verze je uzamčená.", 409)
+        require(
+            t["state"] == "open", "Verze je uzavřená, výsledky už nejde měnit.", 409
+        )
         require(
             t["revision"] == g.data.get("revision"),
-            "Test se mezitím změnil. Obnovte data.",
+            "Test mezitím někdo změnil. Načtěte aktuální data a zkuste to znovu.",
             409,
         )
     return t
@@ -648,7 +664,7 @@ def dual():
     if "gid" in g.data:
         vid, gid = integer(g.data.get("vid")), integer(g.data["gid"])
         ts = task_list("t.vid=? AND s.gid=? AND v.status='open'", vid, gid)
-        valid(ts, "Skupina není v otevřené verzi.")
+        valid(ts, "Skupina v této verzi nemá žádný test nebo je verze uzavřená.")
         run("INSERT OR IGNORE INTO controls VALUES(?,?)", vid, gid)
     else:
         ts = [task(g.data.get("id"))]
@@ -669,14 +685,14 @@ def delegate():
     valid(
         not any(r["slot"] == slot for r in t["results"])
         and (t["dual"] or not t["results"]),
-        "Tento test už byl potvrzen.",
+        "Test už má zapsaný výsledek, delegovat ho nejde.",
     )
     uid = g.data.get("uid")
     if uid is not None:
         one("SELECT id FROM users WHERE id=? AND active=1", integer(uid))
         valid(
             uid != t["lead"] if slot == 1 else uid != t["backups"][0],
-            "Pro výchozího testera zrušte delegování.",
+            "Tento člověk test provádí i bez delegování. Zvolte Podle obsazení skupiny.",
         )
     key = "delegate" + str(int(slot))
     old = t[key]
@@ -694,7 +710,7 @@ def attachments(t, old):
     uploads = request.files.getlist("images")
     valid(
         set(keep) <= set(previous) and len(keep) + len(uploads) <= 5,
-        "Povoleno je nejvýše 5 snímků.",
+        "K výsledku jde přiložit nejvýše 5 snímků.",
     )
     files = [previous[i] for i in keep]
     for upload in uploads:
@@ -704,7 +720,7 @@ def attachments(t, old):
             with Image.open(io.BytesIO(raw), formats=["JPEG", "PNG", "WEBP"]) as img:
                 valid(
                     img.width * img.height <= 25000000,
-                    "Maximální rozlišení je 25 megapixelů.",
+                    "Snímek má příliš velké rozlišení. Povoleno je nejvýše 25 megapixelů.",
                 )
                 mime = img.get_format_mimetype()
                 img.verify()
@@ -715,7 +731,10 @@ def attachments(t, old):
             ValueError,
             Image.DecompressionBombError,
         ):
-            valid(False, "Vložte platný obrázek PNG, JPEG nebo WebP.")
+            valid(
+                False,
+                "Soubor nejde přečíst jako obrázek. Přiložte PNG, JPEG nebo WebP.",
+            )
         name = Path(upload.filename).name[:150] or "Snímek"
         fid = run(
             "INSERT INTO files(tid,name,mime,content) VALUES(?,?,?,?)",
@@ -773,10 +792,13 @@ def result():
                 url.scheme in ("http", "https")
                 and url.hostname
                 and not re.search(r"[\s\\]", hd),
-                "Při neúspěchu zadejte platný odkaz na helpdesk (http nebo https).",
+                "Vložte odkaz na požadavek v helpdesku. Musí začínat http:// nebo https://.",
             )
         except ValueError:
-            valid(False, "Neplatný odkaz na helpdesk.")
+            valid(
+                False,
+                "Odkaz na helpdesk není platný. Zkopírujte celou adresu požadavku.",
+            )
     r = dict(
         uid=old["uid"] if old else g.uid,
         name=old["name"] if old else g.user["name"],
