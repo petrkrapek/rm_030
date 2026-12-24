@@ -1,0 +1,16 @@
+services:
+  rm:
+    build: .
+    image: release-manager:1.0
+    restart: unless-stopped
+    ports:
+      - "${RM_BIND:-127.0.0.1}:${RM_PORT:-3000}:3000"
+    environment:
+      RM_ADMIN_PASSWORD: ${RM_ADMIN_PASSWORD:-}
+      RM_SECURE_COOKIE: ${RM_SECURE_COOKIE:-0}
+    volumes:
+      - database:/data
+    security_opt:
+      - no-new-privileges:true
+volumes:
+  database:
